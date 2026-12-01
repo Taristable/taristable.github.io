@@ -225,8 +225,8 @@ function entries() {
 function subtotal() { return entries().reduce((s, e) => s + e.d.price * e.q, 0); }
 function itemCount() { return entries().reduce((s, e) => s + e.q, 0); }
 
-function stepper(i, q) {
-  return `<div class="step"><button type="button" data-i="${i}" data-d="-1" aria-label="Remove one">−</button><span>${q}</span><button type="button" data-i="${i}" data-d="1" aria-label="Add one">+</button></div>`;
+function stepper(i, q, unit) {
+  return `<div class="step"><button type="button" data-i="${i}" data-d="-1" aria-label="Remove one">−</button><span>${q}${unit ? " " + unit : ""}</span><button type="button" data-i="${i}" data-d="1" aria-label="Add one">+</button></div>`;
 }
 
 // ===== Menu =====
@@ -249,10 +249,10 @@ function renderMenu() {
           <div>
             <div class="name">${esc(d.name)}</div>
             ${d.desc ? `<div class="desc">${esc(d.desc)}</div>` : ""}
-            <div class="meta">${priced ? `<span class="price">${money(d.price)}</span>` : ""}${priced && d.size ? " · " : ""}${d.size ? esc(d.size) : ""}</div>
+            <div class="meta">${priced ? `<span class="price">${money(d.price)}${d.unit ? " / " + d.unit : ""}</span>` : ""}${priced && d.size ? " · " : ""}${d.size ? esc(d.size) : ""}</div>
           </div>
           ${!priced ? `<span class="soon">Price coming soon</span>`
-            : q ? stepper(d.i, q)
+            : q ? stepper(d.i, q, d.unit)
             : `<button type="button" class="add" data-i="${d.i}" data-d="1">Add</button>`}
         </div>`;
       }
@@ -284,7 +284,7 @@ function renderSheet() {
   $("lines").innerHTML = entries().map(e => `
     <div class="line">
       <div><div class="name" style="font-size:.98rem">${esc(fullName(e.d))}</div><div class="meta">${money(e.d.price * e.q)}</div></div>
-      ${stepper(e.i, e.q)}
+      ${stepper(e.i, e.q, e.d.unit)}
     </div>`).join("");
   const sub = subtotal();
   $("sDay").textContent = data.deliveryDay;
@@ -362,7 +362,7 @@ $("form").addEventListener("submit", (e) => {
     `Phone: ${phone}`,
     `Delivery day: ${data.deliveryDay}`,
     "",
-    ...entries().map(e => `${e.q} x ${fullName(e.d)} (${money(e.d.price * e.q)})`),
+    ...entries().map(e => `${e.q}${e.d.unit ? " " + e.d.unit : " x"} ${fullName(e.d)} (${money(e.d.price * e.q)})`),
     "",
     `Items: ${money(sub)}`,
     `Delivery: ${money(DELIVERY_FEE)}`,
