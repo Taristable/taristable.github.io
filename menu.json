@@ -3,17 +3,19 @@
   "dates": "Friday, Dec 11 – Shabbos, Dec 12",
   "deliveryDay": "Friday, Dec 11",
   "dishes": [
-    { "name": "Pulled Beef Gnocchi", "cat": "main", "size": "9x13", "price": 190, "available": true },
-    { "name": "Sticky Smoky Pargiyot", "cat": "main", "price": null, "available": true },
-    { "name": "Hasselback Salami – Small", "cat": "main", "price": 55, "available": true },
-    { "name": "Hasselback Salami – Medium", "cat": "main", "price": 75, "available": true },
-    { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 195, "available": true },
-
     { "name": "Chicken Wontons", "cat": "side", "size": "20 pieces", "price": 65, "available": true },
     { "name": "Franks & Blanks on a Stick", "cat": "side", "size": "12 pieces", "price": 65, "available": true },
     { "name": "Deli Roll Puffs", "cat": "side", "size": "12 pieces", "price": 65, "available": true },
     { "name": "Salami Mushroom Orzo", "cat": "side", "size": "9x13", "price": 85, "available": true },
 
-    { "name": "Chanukah Salad", "cat": "salad", "desc": "Full name coming soon", "price": 75, "available": true }
+    { "name": "Pulled Beef Gnocchi", "cat": "main", "size": "9x13", "price": 190, "available": true },
+    { "name": "Sticky Smoky Pargiyot", "cat": "main", "price": 185, "available": true },
+    { "name": "Hasselback Salami – Small", "cat": "main", "price": 55, "available": true },
+    { "name": "Hasselback Salami – Medium", "cat": "main", "price": 75, "available": true },
+    { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 200, "available": true },
+
+    { "name": "Chanukah Salad", "cat": "salad", "desc": "Full name coming soon", "price": 75, "available": true },
+
+    { "name": "Chummus", "cat": "dip", "price": 10, "available": true }
   ]
 }
