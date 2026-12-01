@@ -15,7 +15,7 @@
     { "name": "Hasselback Salami – Medium", "cat": "main", "price": 75, "available": true },
     { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 200, "available": true },
 
-    { "name": "Chanukah Salad", "cat": "salad", "desc": "Full name coming soon", "price": 75, "available": true },
+    { "name": "Cauliflower Arugula Salad", "cat": "salad", "price": 80, "available": true },
 
     { "name": "Chummus", "cat": "dip", "price": 10, "available": true }
   ]
