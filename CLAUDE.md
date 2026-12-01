@@ -1,9 +1,9 @@
 # Tari's Table
 
 Order site for Tari's Table: pick dishes, then send the order on WhatsApp.
-Repo: Taristable/Tari-s-Table (moved from frygarfinkel; the old remote URL still redirects).
+Repo: Taristable/taristable.github.io (moved from frygarfinkel/Tari-s-Table and renamed; old URLs still redirect).
 Published with GitHub Pages from `main` (root folder).
-Live site: https://taristable.github.io/Tari-s-Table/ (becomes https://taristable.github.io if the repo is renamed to `taristable.github.io`).
+Live site: https://taristable.github.io
 
 ## The design is finished: don't redesign
 The owner has already approved the look, layout, colors and checkout. A menu update means

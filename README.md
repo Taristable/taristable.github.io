@@ -2,7 +2,7 @@
 
 Online order menu. Customers pick dishes and send the order to Tari on WhatsApp.
 
-**Live link:** https://taristable.github.io/Tari-s-Table/
+**Live link:** https://taristable.github.io
 
 ## Changing the menu
 Everything on the menu is in **menu.json**: dishes, prices, dates and delivery day.
