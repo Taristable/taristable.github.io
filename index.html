@@ -31,7 +31,6 @@ h1{font-size:2.5rem;margin:0;font-weight:600;letter-spacing:.01em}
 .banner .eyebrow{letter-spacing:.28em;font-size:.68rem;color:var(--muted);text-transform:uppercase}
 .banner h2{margin:6px 0 4px;font-size:1.6rem;font-weight:600}
 .banner .dates{font-size:.95rem}
-.banner .deliv{font-size:.82rem;color:var(--muted);margin-top:6px}
 
 /* Switches */
 .switch{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:.85rem;color:var(--ink);cursor:pointer;white-space:nowrap;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -71,9 +70,7 @@ h1{font-size:2.5rem;margin:0;font-weight:600;letter-spacing:.01em}
 
 /* Footer */
 footer{margin:26px 0 10px;text-align:center;font-size:.82rem;color:var(--muted)}
-footer .note{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;line-height:1.45}
-footer .note b{color:var(--ink);font-weight:normal;display:block;margin-bottom:2px;letter-spacing:.2em;font-size:.72rem;text-transform:uppercase}
-footer .contact{margin-top:16px;line-height:1.6}
+footer .contact{line-height:1.6}
 footer .contact .who{color:var(--ink);font-size:1rem}
 
 /* Bottom bar */
@@ -126,7 +123,6 @@ input:focus,textarea:focus{border-color:var(--accent)}
     <div class="eyebrow">This week's menu</div>
     <h2 id="menuTitle">Shabbos Chanukah</h2>
     <div class="dates" id="menuDates"></div>
-    <div class="deliv" id="menuDeliv"></div>
   </section>
 
   <main id="menu"><p class="empty">Loading menu…</p></main>
@@ -141,11 +137,6 @@ input:focus,textarea:focus{border-color:var(--accent)}
   </section>
 
   <footer>
-    <div class="note">
-      <b>Allergy note</b>
-      Food is made in a home kitchen that also handles gluten, eggs, nuts, sesame, soy and fish.
-      Please tell us about any allergies when you order and we'll do our best to help.
-    </div>
     <div class="contact">
       <div class="who">Tari's Table</div>
       WhatsApp or call <a id="phoneLink" href="#"></a>
@@ -394,7 +385,6 @@ fetch("menu.json?" + Date.now())
     data = d;
     $("menuTitle").textContent = d.title || "Shabbos";
     $("menuDates").textContent = d.dates || "";
-    $("menuDeliv").textContent = `Delivered ${d.deliveryDay || "Friday"} · ${money(DELIVERY_FEE)} delivery`;
     renderMenu();
   })
   .catch(() => { $("menu").innerHTML = '<div class="empty"><div class="big">The menu can\'t load right now</div>Please try again in a few minutes.</div>'; });
