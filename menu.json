@@ -8,12 +8,11 @@
     { "name": "Deli Roll Puffs", "cat": "side", "size": "12 pieces", "price": 65, "available": true },
     { "name": "Salami Mushroom Orzo", "cat": "side", "size": "9x13", "price": 85, "available": true },
 
+    { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 200, "available": true },
     { "name": "Pulled Beef Gnocchi", "cat": "main", "size": "9x13", "price": 190, "available": true },
-    { "name": "Sticky Smoky Pargiyot", "cat": "main", "price": 35, "unit": "lb", "available": true },
-    { "name": "Sticky Smoky Chicken Breast", "cat": "main", "price": 35, "unit": "lb", "available": true },
+    { "name": "Sticky Smoky Chicken", "cat": "main", "options": ["Pargiyot", "Chicken Breast"], "price": 35, "unit": "lb", "available": true },
     { "name": "Hasselback Salami – Small", "cat": "main", "price": 55, "available": true },
     { "name": "Hasselback Salami – Medium", "cat": "main", "price": 75, "available": true },
-    { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 200, "available": true },
 
     { "name": "Cauliflower Arugula Salad", "cat": "salad", "price": 80, "available": true },
 

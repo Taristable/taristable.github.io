@@ -55,6 +55,9 @@ h1{font-size:2.5rem;margin:0;font-weight:600;letter-spacing:.01em}
 .desc{font-size:.82rem;color:var(--muted);margin-top:2px}
 .meta{font-size:.85rem;color:var(--muted);margin-top:4px}
 .meta .price{color:var(--ink)}
+.opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.opt{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:.82rem}
+.opt.on{background:var(--pill);border-color:var(--accent);color:var(--accent)}
 .soon{font-size:.8rem;color:var(--muted);font-style:italic;white-space:nowrap}
 .add{border:1px solid var(--accent);background:var(--card);color:var(--accent);border-radius:999px;padding:8px 18px;font-size:.92rem;min-width:84px}
 .add:active{background:var(--pill)}
@@ -209,24 +212,27 @@ const CATS = [["appetizer", "APPETIZERS"], ["side", "SIDES"], ["main", "MAINS"],
 
 // ===== State =====
 let data = { title: "", dates: "", deliveryDay: "", dishes: [] };
-let cart = {};
+let cart = {};   // key "i" or "i|option" -> quantity
+let pick = {};   // dish index -> chosen option
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString();
 const hasPrice = (d) => typeof d.price === "number";
 const fullName = (d) => d.name + (d.size ? ` (${d.size})` : "");
+const lineName = (d, opt) => fullName(d) + (opt ? ` – ${opt}` : "");
+const keyOf = (i, opt) => opt ? `${i}|${opt}` : `${i}`;
 
 function entries() {
   return Object.entries(cart)
-    .filter(([i, q]) => q > 0 && data.dishes[i] && data.dishes[i].available && hasPrice(data.dishes[i]))
-    .map(([i, q]) => ({ d: data.dishes[i], i: +i, q }));
+    .map(([k, q]) => { const [i, opt] = k.split("|"); return { k, d: data.dishes[i], opt, q }; })
+    .filter(e => e.q > 0 && e.d && e.d.available && hasPrice(e.d));
 }
 function subtotal() { return entries().reduce((s, e) => s + e.d.price * e.q, 0); }
 function itemCount() { return entries().reduce((s, e) => s + e.q, 0); }
 
-function stepper(i, q, unit) {
-  return `<div class="step"><button type="button" data-i="${i}" data-d="-1" aria-label="Remove one">−</button><span>${q}${unit ? " " + unit : ""}</span><button type="button" data-i="${i}" data-d="1" aria-label="Add one">+</button></div>`;
+function stepper(k, q, unit) {
+  return `<div class="step"><button type="button" data-k="${k}" data-d="-1" aria-label="Remove one">−</button><span>${q}${unit ? " " + unit : ""}</span><button type="button" data-k="${k}" data-d="1" aria-label="Add one">+</button></div>`;
 }
 
 // ===== Menu =====
@@ -243,17 +249,26 @@ function renderMenu() {
       if (!group.length) continue;
       html += `<div class="section"><span>${title}</span></div>`;
       for (const d of group) {
-        const q = cart[d.i] || 0;
+        const opts = Array.isArray(d.options) && d.options.length ? d.options : null;
+        const opt = opts ? (opts.includes(pick[d.i]) ? pick[d.i] : opts[0]) : "";
+        const k = keyOf(d.i, opt);
+        const q = cart[k] || 0;
+        const any = opts ? opts.some(o => cart[keyOf(d.i, o)]) : q;
         const priced = hasPrice(d);
-        html += `<div class="item${q ? " in" : ""}">
+        const u = d.unit ? " " + d.unit : "";
+        html += `<div class="item${any ? " in" : ""}">
           <div>
             <div class="name">${esc(d.name)}</div>
             ${d.desc ? `<div class="desc">${esc(d.desc)}</div>` : ""}
+            ${opts ? `<div class="opts" role="radiogroup" aria-label="Choose one">${opts.map(o => {
+              const n = cart[keyOf(d.i, o)];
+              return `<button type="button" class="opt${o === opt ? " on" : ""}" role="radio" aria-checked="${o === opt}" data-pick="${d.i}" data-o="${esc(o)}">${esc(o)}${n ? ` · ${n}${u}` : ""}</button>`;
+            }).join("")}</div>` : ""}
             <div class="meta">${priced ? `<span class="price">${money(d.price)}${d.unit ? " / " + d.unit : ""}</span>` : ""}${priced && d.size ? " · " : ""}${d.size ? esc(d.size) : ""}</div>
           </div>
           ${!priced ? `<span class="soon">Price coming soon</span>`
-            : q ? stepper(d.i, q, d.unit)
-            : `<button type="button" class="add" data-i="${d.i}" data-d="1">Add</button>`}
+            : q ? stepper(k, q, d.unit)
+            : `<button type="button" class="add" data-k="${k}" data-d="1">Add</button>`}
         </div>`;
       }
     }
@@ -269,9 +284,9 @@ function renderBar() {
   $("barTotal").textContent = money(subtotal());
 }
 
-function change(i, delta) {
-  cart[i] = Math.max(0, (cart[i] || 0) + delta);
-  if (!cart[i]) delete cart[i];
+function change(k, delta) {
+  cart[k] = Math.max(0, (cart[k] || 0) + delta);
+  if (!cart[k]) delete cart[k];
   renderMenu();
   if (document.body.classList.contains("open")) {
     if (!itemCount()) closeSheet(); else renderSheet();
@@ -283,8 +298,8 @@ function renderSheet() {
   $("sheetTitle").textContent = `Your ${data.title || "Shabbos"} order`;
   $("lines").innerHTML = entries().map(e => `
     <div class="line">
-      <div><div class="name" style="font-size:.98rem">${esc(fullName(e.d))}</div><div class="meta">${money(e.d.price * e.q)}</div></div>
-      ${stepper(e.i, e.q, e.d.unit)}
+      <div><div class="name" style="font-size:.98rem">${esc(lineName(e.d, e.opt))}</div><div class="meta">${money(e.d.price * e.q)}</div></div>
+      ${stepper(e.k, e.q, e.d.unit)}
     </div>`).join("");
   const sub = subtotal();
   $("sDay").textContent = data.deliveryDay;
@@ -316,8 +331,10 @@ function toast(msg) {
 
 // ===== Events =====
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-i]");
-  if (b) change(+b.dataset.i, +b.dataset.d);
+  const b = e.target.closest("button[data-k]");
+  if (b) return change(b.dataset.k, +b.dataset.d);
+  const p = e.target.closest("button[data-pick]");
+  if (p) { pick[p.dataset.pick] = p.dataset.o; renderMenu(); }
 });
 $("barBtn").addEventListener("click", openSheet);
 $("closeBtn").addEventListener("click", closeSheet);
@@ -362,7 +379,7 @@ $("form").addEventListener("submit", (e) => {
     `Phone: ${phone}`,
     `Delivery day: ${data.deliveryDay}`,
     "",
-    ...entries().map(e => `${e.q}${e.d.unit ? " " + e.d.unit : " x"} ${fullName(e.d)} (${money(e.d.price * e.q)})`),
+    ...entries().map(e => `${e.q}${e.d.unit ? " " + e.d.unit : " x"} ${lineName(e.d, e.opt)} (${money(e.d.price * e.q)})`),
     "",
     `Items: ${money(sub)}`,
     `Delivery: ${money(DELIVERY_FEE)}`,
