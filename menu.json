@@ -7,7 +7,7 @@
     { "name": "Franks & Blanks on a Stick", "cat": "side", "size": "12 pieces", "price": 65, "available": true },
     { "name": "Deli Roll Puffs", "cat": "side", "size": "12 pieces", "price": 65, "available": true },
     { "name": "Salami Mushroom Orzo", "cat": "side", "size": "9x13", "price": 85, "available": true },
-    { "name": "Roasted Snap Peas with Mushroom Medley", "cat": "side", "price": 55, "available": true },
+    { "name": "Roasted Snap Peas with Mushroom Medley", "cat": "side", "size": "8x8", "price": 55, "available": true },
 
     { "name": "Glazed Ribs", "cat": "main", "size": "9x13", "price": 200, "available": true },
     { "name": "Pulled Beef Gnocchi", "cat": "main", "size": "9x13", "price": 190, "available": true },
