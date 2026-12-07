@@ -24,4 +24,4 @@ dishes in `menu.json` with it. Do not change `index.html` or the design.
 4. Check `python3 -m json.tool menu.json` passes.
 5. Commit ("New menu: <title> <dates>"), push to `main`, push the working branch too.
 6. Reply in a few short lines: the title and dates, the dishes by section with prices, anything you
-   guessed or anything still missing (like a price), and the live link https://taristable.github.io.
+   guessed or anything still missing (like a price), and the live link https://www.taristable.com.
