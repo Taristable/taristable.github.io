@@ -1,0 +1,22 @@
+{
+  "name": "taristable",
+  "version": "1.0.0",
+  "description": "Tari's Table - Online order menu",
+  "main": "index.html",
+  "scripts": {
+    "test": "echo \"No tests specified\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Taristable/taristable.github.io.git"
+  },
+  "keywords": [
+    "menu",
+    "ordering"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/speed-insights": "^1.1.0"
+  }
+}
