@@ -406,5 +406,9 @@ fetch("menu.json?" + Date.now())
   })
   .catch(() => { $("menu").innerHTML = '<div class="empty"><div class="big">The menu can\'t load right now</div>Please try again in a few minutes.</div>'; });
 </script>
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
