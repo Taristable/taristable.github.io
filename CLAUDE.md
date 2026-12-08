@@ -17,6 +17,16 @@ Things the owner already decided (don't bring them back):
 - No allergy notice on the page. The checkout keeps its "Any allergies?" switch and a gluten-free switch.
 - Orders go to WhatsApp 17738441461 (`TARI_PHONE` in index.html). Delivery is $10 (`DELIVERY_FEE`).
 
+## Orders list (private)
+- When a customer taps "Send order on WhatsApp", `index.html` also POSTs the order to `/api/order`
+  (Vercel function, `api/order.js`). It checks name, phone, address and dishes, then saves it in the
+  private Vercel Blob store `taris-table-orders` (`lib/store.js`). Each order has a short number (#ABC12)
+  that is also in the WhatsApp message.
+- Tari sees everything at https://www.taristable.com/orders (`orders.html` + `api/orders.js`): what to make,
+  every order, and Paid / Delivered / WhatsApp checkboxes. The login is in Vercel env vars
+  `ORDERS_USER` / `ORDERS_PASS`. Never put the password in this repo (it's public).
+- Orders only save on www.taristable.com (Vercel), not on the old github.io copy.
+
 ## Updating the menu (menu.json)
 - `title`, `dates`, `deliveryDay`: the banner and checkout text.
 - `dishes`: one dish per line, grouped by section. Order in the file = order on the site.

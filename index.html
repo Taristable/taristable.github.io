@@ -169,7 +169,7 @@ input:focus,textarea:focus{border-color:var(--accent)}
         <label for="phone">Phone</label>
         <input id="phone" type="tel" autocomplete="tel" inputmode="tel" required>
         <label for="notes">Address & notes</label>
-        <textarea id="notes" rows="2" placeholder="Street, apartment, gate code…"></textarea>
+        <textarea id="notes" rows="2" placeholder="Street, apartment, gate code…" required></textarea>
 
         <label class="switch row" for="gfChip">
           <span>Gluten free</span>
@@ -365,16 +365,40 @@ function setAllergy(on, focus) {
 $("hasAllergy").addEventListener("change", () => setAllergy($("hasAllergy").checked, true));
 setAllergy(!!$("allergies").value.trim(), false);
 
+// Short order number, shown in the WhatsApp message and on Tari's orders page
+function orderCode() {
+  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let c = "";
+  const r = (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint8Array(5)) : Array.from({ length: 5 }, () => Math.random() * 256);
+  for (const n of r) c += abc[n % abc.length];
+  return c;
+}
+
+// Save the order to Tari's private orders list (www.taristable.com/orders)
+function saveOrder(order) {
+  try {
+    return fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order), keepalive: true })
+      .then(r => r.ok).catch(() => false);
+  } catch { return Promise.resolve(false); }
+}
+
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("name").value.trim(), phone = $("phone").value.trim(), notes = $("notes").value.trim();
-  if (!name || !phone) { $("formErr").textContent = "Please add your name and phone number."; (name ? $("phone") : $("name")).focus(); return; }
+  const missing = [!name && "name", phone.replace(/\D/g, "").length < 7 && "phone number", !notes && "address"].filter(Boolean);
+  if (missing.length) {
+    $("formErr").textContent = `Please add your ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
+    $(!name ? "name" : missing.includes("phone number") ? "phone" : "notes").focus();
+    return;
+  }
   const allergies = $("hasAllergy").checked ? $("allergies").value.trim() : "";
   if ($("hasAllergy").checked && !allergies) { $("formErr").textContent = "Please list your allergies, or turn the switch off."; $("allergies").focus(); return; }
 
   const sub = subtotal();
+  const code = orderCode();
+  const gf = $("gfChip").checked;
   const msg = [
-    `${(data.title || "Shabbos").toUpperCase()} ORDER`,
+    `${(data.title || "Shabbos").toUpperCase()} ORDER #${code}`,
     `Name: ${name}`,
     `Phone: ${phone}`,
     `Delivery day: ${data.deliveryDay}`,
@@ -384,15 +408,23 @@ $("form").addEventListener("submit", (e) => {
     `Items: ${money(sub)}`,
     `Delivery: ${money(DELIVERY_FEE)}`,
     `Total: ${money(sub + DELIVERY_FEE)}`,
-    $("gfChip").checked ? "GLUTEN FREE: Yes, please make this order gluten free" : "",
+    gf ? "GLUTEN FREE: Yes, please make this order gluten free" : "",
     allergies ? `ALLERGIES: ${allergies}` : "",
-    notes ? `Address/notes: ${notes}` : ""
+    `Address/notes: ${notes}`
   ].join("\n").trim();
+
+  const saved = saveOrder({
+    id: code, menu: data.title || "Shabbos", dates: data.dates || "", deliveryDay: data.deliveryDay || "",
+    name, phone, address: notes, glutenFree: gf, allergies,
+    items: entries().map(e => ({ name: lineName(e.d, e.opt), cat: e.d.cat || "", qty: e.q, unit: e.d.unit || "", price: e.d.price })),
+    delivery: DELIVERY_FEE
+  });
 
   window.open(`https://wa.me/${TARI_PHONE}?text=${encodeURIComponent(msg)}`, "_blank");
   cart = {}; $("gfChip").checked = false;
   closeSheet(); renderMenu();
-  toast("Almost done! Tap send in WhatsApp ♡");
+  toast(`Order #${code}: almost done! Tap send in WhatsApp ♡`);
+  saved.then(ok => { if (!ok) console.warn("Order list save failed; the WhatsApp message still has everything."); });
 });
 
 // ===== Load the menu (edit menu.json to change dishes, prices and dates) =====
