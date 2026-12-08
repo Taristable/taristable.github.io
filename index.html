@@ -204,6 +204,8 @@ input:focus,textarea:focus{border-color:var(--accent)}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+// The old github.io copy can't save orders: send visitors to the real site
+if (/github\.io$/.test(location.hostname)) location.replace("https://www.taristable.com/" + location.search + location.hash);
 // ===== Settings =====
 const TARI_PHONE = "17738441461";   // WhatsApp number, digits only, with country code
 const DELIVERY_FEE = 10;
@@ -377,8 +379,11 @@ function orderCode() {
 // Save the order to Tari's private orders list (www.taristable.com/orders)
 function saveOrder(order) {
   try {
-    return fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order), keepalive: true })
-      .then(r => r.ok).catch(() => false);
+    // Plain-text POST to the full address: saves from any copy of the page, with no extra check first
+    const home = /(^|\.)taristable\.com$/.test(location.hostname);
+    return fetch(home ? "/api/order" : "https://www.taristable.com/api/order", {
+      method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(order), keepalive: true, mode: home ? "same-origin" : "no-cors"
+    }).then(r => r.ok || r.type === "opaque").catch(() => false);
   } catch { return Promise.resolve(false); }
 }
 
