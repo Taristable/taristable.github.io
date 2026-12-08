@@ -90,6 +90,19 @@ input:focus{border-color:var(--accent)}
 .empty{text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:28px 16px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:.88rem;transition:all .3s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+/* Paste an order */
+details.add{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:12px;box-shadow:var(--shadow)}
+details.add summary{cursor:pointer;padding:12px 16px;list-style:none;color:var(--accent)}
+details.add summary::-webkit-details-marker{display:none}
+details.add[open] summary{border-bottom:1px solid var(--line)}
+details.add .in{padding:12px 16px 16px}
+details.add textarea{width:100%;min-height:150px;padding:12px;font:inherit;font-size:15px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none;resize:vertical}
+details.add textarea:focus{border-color:var(--accent)}
+.prev{margin-top:10px}
+.prev .p{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:.9rem}
+.prev .p.bad{border-color:#e9a3a3;background:#fff6f6}
+.prev .p b{font-weight:600}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -116,6 +129,16 @@ input:focus{border-color:var(--accent)}
       <button class="btn" id="logout">Log out</button>
     </div>
     <p class="updated" id="updated"></p>
+
+    <details class="add" id="addBox">
+      <summary>＋ Paste an order from WhatsApp</summary>
+      <div class="in">
+        <div class="small muted">Copy the customer's WhatsApp order message and paste it here. You can paste several at once.</div>
+        <textarea id="pasteText" placeholder="SHABBOS CHANUKAH ORDER&#10;Name: …&#10;Phone: …"></textarea>
+        <div class="row"><button class="btn" id="readBtn" type="button">Read order</button><button class="btn solid" id="saveBtn" type="button" hidden>Save</button></div>
+        <div class="prev" id="preview"></div>
+      </div>
+    </details>
 
     <div class="stats" id="stats"></div>
 
@@ -277,6 +300,88 @@ $("list").addEventListener("click", async (e) => {
   if (!o || !confirm(`Delete order #${o.id} from ${o.name}? This can't be undone.`)) return;
   try { await api("POST", { action: "delete", id: o.id }); orders = orders.filter(x => x !== o); render(); toast("Order deleted"); }
   catch (err) { if (err.message !== "auth") toast("Didn't delete. Try again."); }
+});
+
+// ===== Paste an order from WhatsApp =====
+let menuData = null, parsed = [];
+fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; }).catch(() => {});
+
+function catOf(itemName) {
+  const dishes = (menuData && menuData.dishes) || [];
+  const d = dishes.find(d => itemName === d.name || itemName.startsWith(d.name + " (") || itemName.startsWith(d.name + " – "));
+  return d ? d.cat : "";
+}
+
+function parseOrders(text) {
+  const lines = String(text).replace(/\r/g, "").split("\n").map(l => l.trim());
+  const blocks = [];
+  for (const l of lines) {
+    if (/\bORDER\b(\s+#[A-Za-z0-9]+)?\s*$/.test(l) && !/^(name|phone|address)/i.test(l)) blocks.push([l]);
+    else if (blocks.length) blocks[blocks.length - 1].push(l);
+    else if (l) blocks.push(["", l]);
+  }
+  return blocks.map(b => {
+    const o = { items: [], glutenFree: false, allergies: "", address: "", fromWhatsapp: true };
+    const t = /^(.*?)\s*ORDER(?:\s+#([A-Za-z0-9]+))?\s*$/i.exec(b[0] || "");
+    const title = t ? t[1].trim() : "";
+    if (t && t[2]) o.id = t[2].toUpperCase();
+    if (menuData && title && title.toLowerCase() === String(menuData.title || "").toLowerCase()) {
+      o.menu = menuData.title; o.dates = menuData.dates || ""; o.deliveryDay = menuData.deliveryDay || "";
+    } else {
+      o.menu = title ? title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : (menuData ? menuData.title : "Shabbos");
+      o.dates = menuData && o.menu === menuData.title ? menuData.dates : "";
+    }
+    let inAddress = false;
+    for (const l of b.slice(1)) {
+      let m;
+      if (!l) { inAddress = false; continue; }
+      if ((m = /^name:\s*(.+)$/i.exec(l))) { o.name = m[1]; inAddress = false; }
+      else if ((m = /^phone:\s*(.+)$/i.exec(l))) { o.phone = m[1]; inAddress = false; }
+      else if ((m = /^delivery day:\s*(.+)$/i.exec(l))) { o.deliveryDay = m[1]; inAddress = false; }
+      else if ((m = /^(\d+)\s*(lb|x|×)\s+(.+?)\s*\(\$([\d,]+(?:\.\d+)?)\)$/i.exec(l))) {
+        const qty = +m[1], lineTotal = +m[4].replace(/,/g, ""), unit = m[2].toLowerCase() === "lb" ? "lb" : "";
+        o.items.push({ name: m[3], cat: catOf(m[3]), qty, unit, price: qty ? lineTotal / qty : 0 });
+        inAddress = false;
+      }
+      else if (/^gluten free:/i.test(l)) { o.glutenFree = true; inAddress = false; }
+      else if ((m = /^allergies:\s*(.+)$/i.exec(l))) { o.allergies = m[1]; inAddress = false; }
+      else if ((m = /^address(?:\/notes)?:\s*(.*)$/i.exec(l))) { o.address = m[1]; inAddress = true; }
+      else if (inAddress) o.address += (o.address ? "\n" : "") + l;
+    }
+    o.total = o.items.reduce((s, it) => s + it.price * it.qty, 0) + 10;
+    const missing = [!o.name && "name", !(o.phone && o.phone.replace(/\D/g, "").length >= 7) && "phone", !o.address && "address", !o.items.length && "dishes"].filter(Boolean);
+    o._problem = missing.length ? "Missing " + missing.join(", ") : (o.id && orders.some(x => x.id === o.id) ? "Already in your list" : "");
+    return o;
+  });
+}
+
+$("readBtn").addEventListener("click", () => {
+  parsed = parseOrders($("pasteText").value);
+  const good = parsed.filter(o => !o._problem);
+  $("preview").innerHTML = parsed.length ? parsed.map(o => `<div class="p${o._problem ? " bad" : ""}">
+      <b>${esc(o.name || "No name")}</b> · ${esc(o.phone || "no phone")} · ${money(o.total)}<br>
+      <span class="muted">${o.items.map(it => `${it.qty}${it.unit ? " " + esc(it.unit) : " ×"} ${esc(it.name)}`).join(", ") || "No dishes found"}</span>
+      ${o.address ? `<br><span class="muted">${esc(o.address)}</span>` : ""}
+      ${o.glutenFree ? `<br>Gluten free` : ""}${o.allergies ? `<br>Allergies: ${esc(o.allergies)}` : ""}
+      ${o._problem ? `<br><b style="color:#b3261e">${esc(o._problem)}: won't be saved</b>` : ""}
+    </div>`).join("") : `<div class="muted small">Couldn't find an order in that text.</div>`;
+  $("saveBtn").hidden = !good.length;
+  $("saveBtn").textContent = good.length === 1 ? "Save order" : `Save ${good.length} orders`;
+});
+
+$("saveBtn").addEventListener("click", async () => {
+  const good = parsed.filter(o => !o._problem);
+  $("saveBtn").disabled = true; $("saveBtn").textContent = "Saving…";
+  let saved = 0;
+  for (const o of good) {
+    const { _problem, total, ...order } = o;
+    try { await api("POST", { action: "add", order }); saved++; } catch (err) { if (err.message === "auth") break; }
+  }
+  $("saveBtn").disabled = false; $("saveBtn").hidden = true;
+  $("preview").innerHTML = ""; $("pasteText").value = ""; parsed = [];
+  $("addBox").open = false;
+  toast(saved === good.length ? `Saved ${saved} order${saved === 1 ? "" : "s"}` : `Saved ${saved} of ${good.length}. Try the rest again.`);
+  load().catch(() => {});
 });
 
 // Stay logged in for this browser tab; refresh every minute while open
