@@ -2,12 +2,14 @@
   "title": "Shabbos Parashas Vayechi",
   "dates": "Friday, Dec 25 – Shabbos, Dec 26",
   "deliveryDay": "Friday, Dec 25",
+  "style": "curated",
+  "note": "Hand-picked and cooked fresh for your Shabbos table",
   "dishes": [
     { "name": "Pastrami Egg Rolls", "cat": "side", "size": "12 pieces", "price": 70, "available": true },
     { "name": "Salami Mushroom Orzo", "cat": "side", "price": 80, "available": true },
     { "name": "Garlic Green Beans", "cat": "side", "price": 60, "available": true },
     { "name": "Roasted Vegetable Gnocchi", "cat": "side", "price": 65, "available": true },
-
-    { "name": "Caramelized Onion Chicken", "cat": "main", "price": 37, "unit": "lb", "available": true }
+    { "name": "Caramelized Onion Chicken", "cat": "main", "price": 37, "unit": "lb", "available": true },
+    { "name": "Chummus", "cat": "dip", "price": 10, "available": true }
   ]
 }

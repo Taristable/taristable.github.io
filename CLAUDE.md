@@ -29,6 +29,8 @@ Things the owner already decided (don't bring them back):
 
 ## Updating the menu (menu.json)
 - `title`, `dates`, `deliveryDay`: the banner and checkout text.
+- optional `"style": "curated"`: one "Chef's selection" list (mains first) instead of side/main headings,
+  with `note` as a short italic line under it. Leave `style` out for the old sections layout.
 - `dishes`: one dish per line, grouped by section. Order in the file = order on the site.
   - `name`, `cat` (`side`, `main`, `salad`, `dip`, `appetizer`), `price`, `available`
   - optional `size` ("9x13", "12 pieces"), `desc` (small line under the name)
