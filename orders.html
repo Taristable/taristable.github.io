@@ -104,6 +104,7 @@ details.add textarea:focus{border-color:var(--accent)}
 .prev .p b{font-weight:600}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 [hidden]{display:none!important}
+.mrow.zero{opacity:.45}
 </style>
 </head>
 <body>
@@ -160,6 +161,9 @@ const money = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString();
 const SECTIONS = [["side", "Sides"], ["main", "Mains"], ["salad", "Salad"], ["dip", "Dips"], ["appetizer", "Appetizers"]];
 
 let auth = "", orders = [], filter = "all", pick = "";
+// This week's menu (menu.json): always first in the picker, and its dishes are listed in "What to make"
+let menuData = null;
+fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; if (!$("app").hidden) render(); }).catch(() => {});
 
 function store(key, val) {
   try {
@@ -213,6 +217,8 @@ const menuKey = (o) => `${o.menu}${o.dates ? " · " + o.dates : ""}`;
 function render() {
   // Menus, newest first
   const menus = [];
+  const current = menuData ? menuKey({ menu: menuData.title || "Shabbos", dates: menuData.dates || "" }) : "";
+  if (current) menus.push(current);
   for (const o of orders) if (!menus.includes(menuKey(o))) menus.push(menuKey(o));
   if (!menus.includes(pick)) pick = menus[0] || "";
   $("menuPick").innerHTML = menus.length
@@ -231,6 +237,12 @@ function render() {
 
   // What to make: total of each dish, by section
   const totals = new Map();
+  if (pick === current) for (const d of menuData.dishes || []) {
+    if (!d.available) continue;
+    const base = d.name + (d.size ? ` (${d.size})` : "");
+    const names = Array.isArray(d.options) && d.options.length ? d.options.map(o => `${base} – ${o}`) : [base];
+    for (const name of names) totals.set(name + "|" + (d.unit || ""), { name, unit: d.unit || "", cat: d.cat, qty: 0 });
+  }
   for (const o of mine) for (const it of o.items || []) {
     const k = it.name + "|" + (it.unit || "");
     const t = totals.get(k) || { name: it.name, unit: it.unit, cat: it.cat, qty: 0 };
@@ -242,7 +254,7 @@ function render() {
     const rows = [...totals.values()].filter(t => cat === "__other" ? !known.includes(t.cat) : t.cat === cat);
     if (!rows.length) continue;
     make += `<h3>${title}</h3>` + rows.map(t =>
-      `<div class="mrow"><span>${esc(t.name)}</span><span class="q">${t.qty}${t.unit ? " " + esc(t.unit) : ""}</span></div>`).join("");
+      `<div class="mrow${t.qty ? "" : " zero"}"><span>${esc(t.name)}</span><span class="q">${t.qty}${t.unit ? " " + esc(t.unit) : ""}</span></div>`).join("");
   }
   const special = mine.filter(o => o.glutenFree || o.allergies);
   if (special.length) {
@@ -303,8 +315,7 @@ $("list").addEventListener("click", async (e) => {
 });
 
 // ===== Paste an order from WhatsApp =====
-let menuData = null, parsed = [];
-fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; }).catch(() => {});
+let parsed = [];
 
 function catOf(itemName) {
   const dishes = (menuData && menuData.dishes) || [];
