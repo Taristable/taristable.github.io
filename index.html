@@ -252,14 +252,14 @@ function renderMenu() {
     const order = ["main", "salad", "side", "appetizer", "dip"];
     const rank = (d) => { const r = order.indexOf(d.cat); return r < 0 ? order.length : r; };
     const groups = curated
-      ? [["__all", "CHEF'S SELECTION"]]
+      ? [["__all", "CHEF'S SELECTION"], ["dip", "DIPS OF THE WEEK"]]
       : [...CATS, ["__other", "MORE"]];
     for (const [cat, title] of groups) {
-      const group = cat === "__all" ? [...list].sort((a, b) => rank(a) - rank(b) || a.i - b.i)
+      const group = cat === "__all" ? list.filter(d => d.cat !== "dip").sort((a, b) => rank(a) - rank(b) || a.i - b.i)
         : list.filter(d => cat === "__other" ? !known.includes(d.cat) : d.cat === cat);
       if (!group.length) continue;
       html += `<div class="section"><span>${title}</span></div>`;
-      if (curated && data.note) html += `<p class="note">${esc(data.note)}</p>`;
+      if (cat === "__all" && data.note) html += `<p class="note">${esc(data.note)}</p>`;
       for (const d of group) {
         const opts = Array.isArray(d.options) && d.options.length ? d.options : null;
         const opt = opts ? (opts.includes(pick[d.i]) ? pick[d.i] : opts[0]) : "";

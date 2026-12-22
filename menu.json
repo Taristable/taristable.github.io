@@ -10,6 +10,9 @@
     { "name": "Garlic Green Beans", "cat": "side", "price": 60, "available": true },
     { "name": "Roasted Vegetable Gnocchi", "cat": "side", "price": 65, "available": true },
     { "name": "Caramelized Onion Chicken", "cat": "main", "price": 37, "unit": "lb", "available": true },
-    { "name": "Chummus", "cat": "dip", "price": 10, "available": true }
+    { "name": "Chummus", "cat": "dip", "price": 10, "available": true },
+    { "name": "Garlic Leek Date Confit", "cat": "dip", "price": 12, "available": true },
+    { "name": "Jalapeño Dip", "cat": "dip", "price": 12, "available": true },
+    { "name": "Roasted Tomato Dip", "cat": "dip", "price": 12, "available": true }
   ]
 }
