@@ -234,7 +234,6 @@ input:focus,textarea:focus{border-color:var(--accent)}
       <div class="amt" id="thanksDue"></div>
       <div>Send by <b>Zelle</b> to</div>
       <div class="zrow"><b class="zmail"></b><button type="button" class="copy" id="copyZelle">Copy</button></div>
-      <div class="small" id="thanksMemo"></div>
     </div>
     <div class="card" id="thanksItems"></div>
     <p class="info" id="thanksInfo"></p>
@@ -476,7 +475,7 @@ $("form").addEventListener("submit", (e) => {
     allergies ? `ALLERGIES: ${allergies}` : "",
     `Address/notes: ${notes}`,
     "",
-    `Paying ${money(sub + DELIVERY_FEE)} by Zelle to ${ZELLE} (memo: #${code})`
+    `Paying ${money(sub + DELIVERY_FEE)} by Zelle to ${ZELLE}`
   ].join("\n").trim();
 
   const saved = saveOrder({
@@ -493,7 +492,6 @@ $("form").addEventListener("submit", (e) => {
   $("thanksTitle").textContent = `Thank you, ${name.split(/\s+/)[0]}!`;
   $("thanksCode").textContent = `Order #${code}`;
   $("thanksDue").textContent = money(sub + DELIVERY_FEE);
-  $("thanksMemo").textContent = `Please write #${code} in the Zelle memo.`;
   $("thanksWa").href = waUrl;
   $("thanksItems").innerHTML = entries().map(e =>
     `<div class="line"><span>${e.q}${e.d.unit ? " " + esc(e.d.unit) : " ×"} ${esc(lineName(e.d, e.opt))}</span><span>${money(e.d.price * e.q)}</span></div>`).join("")
