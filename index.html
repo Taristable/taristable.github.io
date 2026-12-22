@@ -112,6 +112,19 @@ input:focus,textarea:focus{border-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-size:.9rem;transition:all .3s;z-index:30;pointer-events:none;width:max-content;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* Thank-you screen after sending */
+.thanks{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;padding:calc(30px + env(safe-area-inset-top)) 0 calc(30px + env(safe-area-inset-bottom))}
+.thanks.show{opacity:1;visibility:visible}
+.thanks .heart{font-size:2.6rem;text-align:center;color:var(--accent);animation:pop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.thanks h2{text-align:center;font-size:1.9rem;font-weight:600;margin:6px 0 4px}
+.thanks .code{text-align:center;letter-spacing:.2em;font-size:.8rem;color:var(--muted);text-transform:uppercase}
+.thanks .wastep{background:var(--pill);border-radius:16px;padding:14px 16px;margin:20px 0 16px;text-align:center;font-size:.95rem}
+.thanks .wastep a{display:inline-block;margin-top:10px;padding:10px 20px;border-radius:999px;background:var(--card);border:1px solid var(--line);text-decoration:none;font-size:.9rem}
+.thanks .info{color:var(--muted);font-size:.9rem;margin:0 0 6px}
+.thanks .info b{color:var(--ink);font-weight:normal}
+.thanks .back{margin-top:18px}
+
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
@@ -202,6 +215,18 @@ input:focus,textarea:focus{border-color:var(--accent)}
   </div>
 </div>
 
+<div class="thanks" id="thanks" role="dialog" aria-modal="true" aria-labelledby="thanksTitle">
+  <div class="wrap">
+    <div class="heart">♡</div>
+    <h2 id="thanksTitle">Thank you!</h2>
+    <div class="code" id="thanksCode"></div>
+    <div class="wastep">Last step: make sure you tapped <b>Send</b> in WhatsApp so Tari gets your order.<br>
+      <a id="thanksWa" href="#" target="_blank" rel="noopener">Open WhatsApp again</a></div>
+    <div class="card" id="thanksItems"></div>
+    <p class="info" id="thanksInfo"></p>
+    <button type="button" class="send back" id="thanksBack">Back to menu</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -341,6 +366,8 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3500);
 }
 
+$("thanksBack").addEventListener("click", () => { $("thanks").classList.remove("show"); window.scrollTo(0, 0); });
+
 // ===== Events =====
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-k]");
@@ -435,10 +462,24 @@ $("form").addEventListener("submit", (e) => {
     delivery: DELIVERY_FEE
   });
 
-  window.open(`https://wa.me/${TARI_PHONE}?text=${encodeURIComponent(msg)}`, "_blank");
+  const waUrl = `https://wa.me/${TARI_PHONE}?text=${encodeURIComponent(msg)}`;
+  window.open(waUrl, "_blank");
+
+  // Thank-you screen with their order summary
+  $("thanksTitle").textContent = `Thank you, ${name.split(/\s+/)[0]}!`;
+  $("thanksCode").textContent = `Order #${code}`;
+  $("thanksWa").href = waUrl;
+  $("thanksItems").innerHTML = entries().map(e =>
+    `<div class="line"><span>${e.q}${e.d.unit ? " " + esc(e.d.unit) : " ×"} ${esc(lineName(e.d, e.opt))}</span><span>${money(e.d.price * e.q)}</span></div>`).join("")
+    + `<div class="sum" style="margin-top:6px"><span>Delivery</span><span>${money(DELIVERY_FEE)}</span></div>`
+    + `<div class="sum total"><span>Total</span><span>${money(sub + DELIVERY_FEE)}</span></div>`;
+  $("thanksInfo").innerHTML = [data.deliveryDay ? `Delivery: <b>${esc(data.deliveryDay)}</b>` : "", `To: <b>${esc(notes)}</b>`,
+    gf ? "<b>Gluten free</b>" : "", allergies ? `Allergies: <b>${esc(allergies)}</b>` : ""].filter(Boolean).join("<br>");
+
   cart = {}; $("gfChip").checked = false;
   closeSheet(); renderMenu();
-  toast(`Order #${code}: almost done! Tap send in WhatsApp ♡`);
+  $("thanks").classList.add("show"); $("thanks").scrollTop = 0;
+  setTimeout(() => $("thanksBack").focus(), 50);
   saved.then(ok => { if (!ok) console.warn("Order list save failed; the WhatsApp message still has everything."); });
 });
 
