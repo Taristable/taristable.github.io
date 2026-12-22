@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadAll, loadRecipes, saveRecipe, loadExpenses, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadOrders, loadState, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -7,9 +7,11 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 export async function GET(request) {
   if (!isTari(request)) { await wait(800); return json({ ok: false, error: "Wrong username or password" }, 401); }
   try {
-    const [orders, recipes, expenses] = await Promise.all([loadAll(), loadRecipes(), loadExpenses()]);
-    orders.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return json({ ok: true, orders, recipes, expenses });
+    // ?have=ID,ID…: orders the page already has (they never change), so only new ones are read
+    const haveParam = new URL(request.url).searchParams.get("have") || "";
+    const have = new Set(haveParam.split(",").filter(x => /^[A-Z0-9-]{4,24}$/.test(x)).slice(0, 5000));
+    const [{ ids, orders }, state] = await Promise.all([loadOrders(have), loadState()]);
+    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);

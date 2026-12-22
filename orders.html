@@ -230,8 +230,16 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2500);
 }
 
-async function api(method, body) {
-  const r = await fetch("/api/orders", {
+// Changes go one at a time, in order
+let queue = Promise.resolve();
+function api(method, body, query = "") {
+  if (method === "GET") return call(method, body, query);
+  const run = queue.then(() => call(method, body));
+  queue = run.catch(() => {});
+  return run;
+}
+async function call(method, body, query = "") {
+  const r = await fetch("/api/orders" + query, {
     method,
     headers: { "Authorization": "Basic " + auth, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -254,13 +262,22 @@ $("login").addEventListener("submit", async (e) => {
   $("loginBtn").textContent = "Log in";
 });
 function showApp() { $("login").hidden = true; $("app").hidden = false; }
-function logout() { auth = ""; store("tt_auth", null); $("app").hidden = true; $("login").hidden = false; $("pass").value = ""; }
+function logout() { known.clear(); auth = ""; store("tt_auth", null); $("app").hidden = true; $("login").hidden = false; $("pass").value = ""; }
 $("logout").addEventListener("click", logout);
 $("refresh").addEventListener("click", () => load().then(() => toast("Up to date")).catch(err => err.message !== "auth" && toast(err.message)));
 
+// Orders never change, so the page keeps the ones it has and only asks for new ones
+const known = new Map();
+let lastLoad = 0;
 async function load() {
-  const data = await api("GET");
-  orders = data.orders || [];
+  lastLoad = Date.now();
+  const data = await api("GET", null, known.size ? "?have=" + encodeURIComponent([...known.keys()].join(",")) : "");
+  for (const o of data.orders || []) known.set(o.id, o);
+  const ids = new Set(data.ids || []);
+  for (const id of [...known.keys()]) if (!ids.has(id)) known.delete(id);
+  const status = data.status || {};
+  orders = [...known.values()].map(o => ({ ...o, status: { ...(status[o.id] || {}) } }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   recipes = data.recipes || {};
   expenses = data.expenses || {};
   render();
@@ -619,10 +636,14 @@ $("saveBtn").addEventListener("click", async () => {
   load().catch(() => {});
 });
 
-// Stay logged in for this browser tab; refresh every minute while open
+// Stay logged in for this browser tab. Check for new orders every 5 minutes while the page is on screen,
+// and when you come back to it (not more often: the free plan has a monthly limit on storage use)
 auth = store("tt_auth") || "";
 if (auth) load().then(showApp).catch(() => {});
-setInterval(() => { if (auth && !document.hidden) load().catch(() => {}); }, 60000);
+setInterval(() => { if (auth && !document.hidden) load().catch(() => {}); }, 5 * 60000);
+document.addEventListener("visibilitychange", () => {
+  if (auth && !document.hidden && Date.now() - lastLoad > 60000) load().catch(() => {});
+});
 </script>
 </body>
 </html>
