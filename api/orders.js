@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadAll, loadRecipes, saveRecipe, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadAll, loadRecipes, saveRecipe, loadExpenses, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -7,9 +7,9 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 export async function GET(request) {
   if (!isTari(request)) { await wait(800); return json({ ok: false, error: "Wrong username or password" }, 401); }
   try {
-    const [orders, recipes] = await Promise.all([loadAll(), loadRecipes()]);
+    const [orders, recipes, expenses] = await Promise.all([loadAll(), loadRecipes(), loadExpenses()]);
     orders.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return json({ ok: true, orders, recipes });
+    return json({ ok: true, orders, recipes, expenses });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);
@@ -32,6 +32,19 @@ export async function POST(request) {
       console.error("add order failed", err);
       return json({ ok: false, error: "Could not save" }, 500);
     }
+  }
+  if (b.action === "expenses") {
+    // What Tari spent on one menu (store + amount), for the Profit tab
+    const menu = typeof b.menu === "string" ? b.menu.trim().slice(0, 200) : "";
+    if (!menu || !Array.isArray(b.items)) return json({ ok: false, error: "Bad request" }, 400);
+    const items = b.items.slice(0, 200).map(x => ({
+      id: String(x && x.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 20),
+      store: typeof (x && x.store) === "string" ? x.store.trim().slice(0, 80) : "",
+      amount: Math.round(Number(x && x.amount) * 100) / 100,
+      note: typeof (x && x.note) === "string" ? x.note.trim().slice(0, 200) : ""
+    })).filter(x => x.id && x.store && x.amount > 0 && x.amount < 100000);
+    try { return json({ ok: true, expenses: await saveExpenses(menu, items) }); }
+    catch (err) { console.error("save expenses failed", err); return json({ ok: false, error: "Could not save" }, 500); }
   }
   if (b.action === "recipe") {
     // Ingredients for one dish (one per line), used for the shopping list

@@ -27,6 +27,8 @@ Things the owner already decided (don't bring them back):
   `ORDERS_USER` / `ORDERS_PASS`. Never put the password in this repo (it's public).
 - The orders page has a "Shopping list" tab: Tari writes each dish's ingredients for one tray / one lb
   (saved privately as `recipes.json` in the same Blob store, keyed by dish name), and it multiplies them by what was ordered.
+- A "Profit" tab: Tari adds each store and what she paid for a menu (`expenses.json` in the Blob store, keyed by
+  "menu · dates"); it shows orders total, spent, profit and margin.
 - Orders only save on www.taristable.com (Vercel), not on the old github.io copy.
 
 ## Updating the menu (menu.json)

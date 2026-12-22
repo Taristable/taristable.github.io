@@ -106,8 +106,8 @@ details.add textarea:focus{border-color:var(--accent)}
 [hidden]{display:none!important}
 .mrow.zero{opacity:.45}
 /* Tabs */
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
-.tabs button{border:0;background:none;border-radius:999px;padding:9px;font-size:.95rem;color:var(--muted)}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
+.tabs button{border:0;background:none;border-radius:999px;padding:9px 4px;font-size:.92rem;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:var(--accent-ink)}
 /* Shopping list */
 .shop .srow{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;color:var(--ink);font-size:1rem}
@@ -124,6 +124,13 @@ details.add textarea:focus{border-color:var(--accent)}
 .recipe .who{font-size:.82rem;color:var(--muted);margin-top:2px}
 .recipe textarea{width:100%;min-height:96px;margin-top:6px;padding:10px 12px;font:inherit;font-size:15px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none;resize:vertical}
 .recipe textarea:focus{border-color:var(--accent)}
+/* Profit */
+.spent-form{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.spent-form input{width:100%;padding:11px 12px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);outline:none}
+.spent-form input:focus{border-color:var(--accent)}
+.spent-form .wide{grid-column:1/-1}
+.spent-form .btn{grid-column:1/-1;padding:12px}
+#spentList .del{text-decoration:none;font-size:.9rem;margin-left:4px}
 </style>
 </head>
 <body>
@@ -163,6 +170,7 @@ details.add textarea:focus{border-color:var(--accent)}
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tabOrders" class="on" aria-selected="true">Orders</button>
       <button type="button" role="tab" id="tabShop" aria-selected="false">Shopping list</button>
+      <button type="button" role="tab" id="tabProfit" aria-selected="false">Profit</button>
     </div>
     <div id="ordersTab">
       <div class="stats" id="stats"></div>
@@ -181,6 +189,20 @@ details.add textarea:focus{border-color:var(--accent)}
         “2 lb onions”, “3 tbsp honey” or “1 can tomato paste”. It saves by itself.</p>
       <div id="recipes"></div>
     </div>
+    <div id="profitTab" hidden>
+      <div class="stats" id="profitStats"></div>
+      <div class="section"><span>What I spent</span></div>
+      <form class="card spent-form" id="spentForm" autocomplete="off">
+        <input type="text" id="spentStore" list="storeNames" placeholder="Store (Walmart…)" aria-label="Store">
+        <input type="text" id="spentAmt" inputmode="decimal" placeholder="$ Total" aria-label="Amount paid">
+        <input type="text" id="spentNote" class="wide" placeholder="Note (optional)" aria-label="Note">
+        <button class="btn solid" type="submit">Add</button>
+        <datalist id="storeNames"></datalist>
+      </form>
+      <div class="card make" id="spentList"></div>
+      <div class="section"><span>Profit</span></div>
+      <div class="card make" id="profitBreak"></div>
+    </div>
   </div>
 </div>
 
@@ -189,10 +211,10 @@ details.add textarea:focus{border-color:var(--accent)}
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString();
+const money = (n) => { const r = Math.round(n * 100) / 100; return "$" + r.toLocaleString(undefined, Number.isInteger(r) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const SECTIONS = [["side", "Sides"], ["main", "Mains"], ["salad", "Salad"], ["dip", "Dips"], ["appetizer", "Appetizers"]];
 
-let auth = "", orders = [], recipes = {}, filter = "all", pick = "", tab = "orders";
+let auth = "", orders = [], recipes = {}, expenses = {}, filter = "all", pick = "", tab = "orders";
 // This week's menu (menu.json): always first in the picker, and its dishes are listed in "What to make"
 let menuData = null;
 fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; if (!$("app").hidden) render(); }).catch(() => {});
@@ -240,6 +262,7 @@ async function load() {
   const data = await api("GET");
   orders = data.orders || [];
   recipes = data.recipes || {};
+  expenses = data.expenses || {};
   render();
   $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
@@ -296,6 +319,10 @@ function render() {
   }
   $("make").innerHTML = make || `<div class="muted">Nothing to make yet.</div>`;
   renderShop(mine, [...totals.values()]);
+  renderProfit(mine);
+  const names = new Set(["Walmart", "Trader Joe's", "Costco", "Jewel-Osco", "Aldi"]);
+  for (const list of Object.values(expenses)) for (const x of list) names.add(x.store);
+  $("storeNames").innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join("");
 
   // Filters
   const filters = [["all", "All"], ["notwa", "Not on WhatsApp"], ["unpaid", "Not paid"], ["undelivered", "Not delivered"]];
@@ -422,13 +449,71 @@ $("recipes").addEventListener("focusout", async (e) => {
 });
 function showTab(t) {
   tab = t;
-  for (const [id, k] of [["tabOrders", "orders"], ["tabShop", "shop"]]) {
+  for (const [id, k] of [["tabOrders", "orders"], ["tabShop", "shop"], ["tabProfit", "profit"]]) {
     $(id).classList.toggle("on", t === k); $(id).setAttribute("aria-selected", String(t === k));
   }
-  $("ordersTab").hidden = t !== "orders"; $("shopTab").hidden = t !== "shop";
+  $("ordersTab").hidden = t !== "orders"; $("shopTab").hidden = t !== "shop"; $("profitTab").hidden = t !== "profit";
 }
 $("tabOrders").addEventListener("click", () => showTab("orders"));
 $("tabShop").addEventListener("click", () => showTab("shop"));
+$("tabProfit").addEventListener("click", () => showTab("profit"));
+
+// ===== Profit =====
+// Tari adds what she spent at each store for this menu; we compare it to what customers ordered.
+function renderProfit(mine) {
+  const spent = (expenses[pick] || []);
+  const food = mine.reduce((s, o) => s + (o.subtotal != null ? o.subtotal : (o.total || 0) - (o.delivery || 0)), 0);
+  const deliv = mine.reduce((s, o) => s + (o.delivery || 0), 0);
+  const income = food + deliv;
+  const cost = spent.reduce((s, x) => s + x.amount, 0);
+  const profit = income - cost;
+  const margin = income ? Math.round(profit / income * 100) : 0;
+  const paid = mine.filter(o => (o.status || {}).paid).reduce((s, o) => s + (o.total || 0), 0);
+
+  $("profitStats").innerHTML = [
+    [money(income), "Orders total"], [money(cost), "Spent"],
+    [`${profit < 0 ? "−" : ""}${money(Math.abs(profit))}`, "Profit", profit < 0 ? "#b3261e" : "var(--ok)"],
+    [income ? margin + "%" : "–", "Margin"]
+  ].map(([v, l, color]) => `<div class="stat"><b${color ? ` style="color:${color}"` : ""}>${v}</b><span>${l}</span></div>`).join("");
+
+  const row = (l, v, cls = "") => `<div class="mrow${cls}"><span>${l}</span><span class="q">${v}</span></div>`;
+  $("profitBreak").innerHTML =
+    row(`Food (${mine.length} ${mine.length === 1 ? "order" : "orders"})`, money(food)) +
+    row("Delivery fees", money(deliv)) +
+    row("Spent on shopping", "−" + money(cost)) +
+    row("<b>Profit</b>", `<b>${profit < 0 ? "−" : ""}${money(Math.abs(profit))}</b>`) +
+    (mine.length ? row("Profit per order", (profit < 0 ? "−" : "") + money(Math.abs(profit / mine.length))) : "") +
+    (income ? row("Food cost", `${Math.round(cost / income * 100)}% of sales`) : "") +
+    (paid < income ? `<div class="small muted" style="margin-top:8px">Collected so far: ${money(paid)} of ${money(income)} (tick Paid on each order).</div>` : "");
+
+  $("spentList").innerHTML = spent.length ? spent.map(x => `<div class="mrow">
+      <span>${esc(x.store)}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ""}</span>
+      <span class="q">${money(x.amount)} <button class="del" data-spent="${esc(x.id)}" aria-label="Remove ${esc(x.store)}">✕</button></span></div>`).join("")
+    + `<div class="mrow"><span><b>Total spent</b></span><span class="q">${money(cost)}</span></div>`
+    : `<div class="muted">Nothing added yet. Add each store and what you paid.</div>`;
+}
+
+async function saveSpent(items, msg) {
+  const before = expenses[pick];
+  expenses[pick] = items; render();
+  try { const d = await api("POST", { action: "expenses", menu: pick, items }); expenses = d.expenses || expenses; render(); toast(msg); }
+  catch (err) { expenses[pick] = before; render(); if (err.message !== "auth") toast("Didn't save. Try again."); }
+}
+$("spentForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const store = $("spentStore").value.trim(), amount = Math.round(Number(String($("spentAmt").value).replace(/[$,\s]/g, "")) * 100) / 100;
+  if (!store || !(amount > 0)) { toast("Add the store and how much you paid"); return; }
+  const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), store, amount, note: $("spentNote").value.trim() };
+  $("spentStore").value = ""; $("spentAmt").value = ""; $("spentNote").value = "";
+  saveSpent([...(expenses[pick] || []), item], `Added ${store}`);
+});
+$("spentList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-spent]"); if (!b) return;
+  const x = (expenses[pick] || []).find(i => i.id === b.dataset.spent);
+  if (!x || !confirm(`Remove ${x.store} (${money(x.amount)})?`)) return;
+  saveSpent((expenses[pick] || []).filter(i => i !== x), "Removed");
+});
+
 
 // ===== Actions =====
 $("menuPick").addEventListener("change", (e) => { pick = e.target.value; render(); });
