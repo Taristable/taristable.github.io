@@ -25,6 +25,8 @@ Things the owner already decided (don't bring them back):
 - Tari sees everything at https://www.taristable.com/orders (`orders.html` + `api/orders.js`): what to make,
   every order, and Paid / Delivered / WhatsApp checkboxes. The login is in Vercel env vars
   `ORDERS_USER` / `ORDERS_PASS`. Never put the password in this repo (it's public).
+- The orders page has a "Shopping list" tab: Tari writes each dish's ingredients for one tray / one lb
+  (saved privately as `recipes.json` in the same Blob store, keyed by dish name), and it multiplies them by what was ordered.
 - Orders only save on www.taristable.com (Vercel), not on the old github.io copy.
 
 ## Updating the menu (menu.json)

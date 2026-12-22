@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadAll, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadAll, loadRecipes, saveRecipe, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -7,9 +7,9 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 export async function GET(request) {
   if (!isTari(request)) { await wait(800); return json({ ok: false, error: "Wrong username or password" }, 401); }
   try {
-    const orders = await loadAll();
+    const [orders, recipes] = await Promise.all([loadAll(), loadRecipes()]);
     orders.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return json({ ok: true, orders });
+    return json({ ok: true, orders, recipes });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);
@@ -32,6 +32,14 @@ export async function POST(request) {
       console.error("add order failed", err);
       return json({ ok: false, error: "Could not save" }, 500);
     }
+  }
+  if (b.action === "recipe") {
+    // Ingredients for one dish (one per line), used for the shopping list
+    const name = typeof b.name === "string" ? b.name.trim().slice(0, 160) : "";
+    const text = typeof b.text === "string" ? b.text.trim().slice(0, 4000) : "";
+    if (!name) return json({ ok: false, error: "Which dish?" }, 400);
+    try { return json({ ok: true, recipes: await saveRecipe(name, text) }); }
+    catch (err) { console.error("save recipe failed", err); return json({ ok: false, error: "Could not save" }, 500); }
   }
   const id = String(b.id || "");
   if (!/^[A-Z0-9-]{4,24}$/.test(id)) return json({ ok: false, error: "Bad order number" }, 400);
