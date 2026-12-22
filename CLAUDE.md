@@ -16,6 +16,8 @@ Things the owner already decided (don't bring them back):
 - No delivery info on the top banner. The delivery day and the $10 fee show only at checkout.
 - No allergy notice on the page. The checkout keeps its "Any allergies?" switch and a gluten-free switch.
 - Orders go to WhatsApp 17738441461 (`TARI_PHONE` in index.html). Delivery is $10 (`DELIVERY_FEE`).
+- Customers pay by Zelle to tariporush@gmail.com (`ZELLE` in index.html): shown at checkout, in the WhatsApp
+  message, and on the thank-you screen with the amount due and the order number for the memo.
 
 ## Orders list (private)
 - When a customer taps "Send order on WhatsApp", `index.html` also POSTs the order to `/api/order`

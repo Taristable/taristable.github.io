@@ -124,6 +124,12 @@ input:focus,textarea:focus{border-color:var(--accent)}
 .thanks .info{color:var(--muted);font-size:.9rem;margin:0 0 6px}
 .thanks .info b{color:var(--ink);font-weight:normal}
 .thanks .back{margin-top:18px}
+.thanks .pay{background:var(--card);border:1.5px solid var(--accent);border-radius:16px;padding:16px;margin:0 0 14px;text-align:center;box-shadow:var(--shadow)}
+.thanks .pay .lbl2{letter-spacing:.25em;font-size:.7rem;color:var(--muted);text-transform:uppercase}
+.thanks .pay .amt{font-size:2.2rem;font-weight:600;margin:2px 0 6px}
+.thanks .pay .zrow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:4px 0 8px;font-size:1.05rem;word-break:break-all}
+.thanks .pay .copy{border:1px solid var(--accent);background:var(--card);color:var(--accent);border-radius:999px;padding:5px 14px;font-size:.85rem}
+.thanks .pay .small{font-size:.82rem;color:var(--muted)}
 
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
@@ -211,6 +217,7 @@ input:focus,textarea:focus{border-color:var(--accent)}
       </div>
       <button class="send" type="submit">Send order on WhatsApp</button>
       <p class="fine">WhatsApp opens with your order written out. Just tap send.</p>
+      <p class="fine">Pay <b id="sPay"></b> by Zelle to <b class="zmail"></b></p>
     </form>
   </div>
 </div>
@@ -222,6 +229,13 @@ input:focus,textarea:focus{border-color:var(--accent)}
     <div class="code" id="thanksCode"></div>
     <div class="wastep">Last step: make sure you tapped <b>Send</b> in WhatsApp so Tari gets your order.<br>
       <a id="thanksWa" href="#" target="_blank" rel="noopener">Open WhatsApp again</a></div>
+    <div class="pay">
+      <div class="lbl2">Amount due</div>
+      <div class="amt" id="thanksDue"></div>
+      <div>Send by <b>Zelle</b> to</div>
+      <div class="zrow"><b class="zmail"></b><button type="button" class="copy" id="copyZelle">Copy</button></div>
+      <div class="small" id="thanksMemo"></div>
+    </div>
     <div class="card" id="thanksItems"></div>
     <p class="info" id="thanksInfo"></p>
     <button type="button" class="send back" id="thanksBack">Back to menu</button>
@@ -235,6 +249,7 @@ if (/github\.io$/.test(location.hostname)) location.replace("https://www.tarista
 // ===== Settings =====
 const TARI_PHONE = "17738441461";   // WhatsApp number, digits only, with country code
 const DELIVERY_FEE = 10;
+const ZELLE = "tariporush@gmail.com";  // customers pay by Zelle to this email
 // Menu sections, in the order they show. "cat" in menu.json must match one of these.
 const CATS = [["appetizer", "APPETIZERS"], ["side", "SIDES"], ["main", "MAINS"], ["salad", "SALAD"], ["dip", "DIPS"]];
 
@@ -343,6 +358,7 @@ function renderSheet() {
   $("sSub").textContent = money(sub);
   $("sDel").textContent = money(DELIVERY_FEE);
   $("sTot").textContent = money(sub + DELIVERY_FEE);
+  $("sPay").textContent = money(sub + DELIVERY_FEE);
 }
 
 let lastFocus = null;
@@ -366,6 +382,12 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3500);
 }
 
+document.querySelectorAll(".zmail").forEach(el => el.textContent = ZELLE);
+$("copyZelle").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(ZELLE); $("copyZelle").textContent = "Copied ✓"; }
+  catch { $("copyZelle").textContent = ZELLE; }
+  setTimeout(() => $("copyZelle").textContent = "Copy", 2000);
+});
 $("thanksBack").addEventListener("click", () => { $("thanks").classList.remove("show"); window.scrollTo(0, 0); });
 
 // ===== Events =====
@@ -452,7 +474,9 @@ $("form").addEventListener("submit", (e) => {
     `Total: ${money(sub + DELIVERY_FEE)}`,
     gf ? "GLUTEN FREE: Yes, please make this order gluten free" : "",
     allergies ? `ALLERGIES: ${allergies}` : "",
-    `Address/notes: ${notes}`
+    `Address/notes: ${notes}`,
+    "",
+    `Paying ${money(sub + DELIVERY_FEE)} by Zelle to ${ZELLE} (memo: #${code})`
   ].join("\n").trim();
 
   const saved = saveOrder({
@@ -468,6 +492,8 @@ $("form").addEventListener("submit", (e) => {
   // Thank-you screen with their order summary
   $("thanksTitle").textContent = `Thank you, ${name.split(/\s+/)[0]}!`;
   $("thanksCode").textContent = `Order #${code}`;
+  $("thanksDue").textContent = money(sub + DELIVERY_FEE);
+  $("thanksMemo").textContent = `Please write #${code} in the Zelle memo.`;
   $("thanksWa").href = waUrl;
   $("thanksItems").innerHTML = entries().map(e =>
     `<div class="line"><span>${e.q}${e.d.unit ? " " + esc(e.d.unit) : " ×"} ${esc(lineName(e.d, e.opt))}</span><span>${money(e.d.price * e.q)}</span></div>`).join("")
