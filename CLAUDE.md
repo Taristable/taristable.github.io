@@ -35,6 +35,9 @@ Things the owner already decided (don't bring them back):
   status ticks, recipes, expenses). Keep storage calls few: the Vercel Hobby plan has a monthly limit on Blob
   operations, and if it runs out new orders stop saving. The page only asks for orders it doesn't have yet and
   refreshes every 5 minutes, not every minute.
+- "Sold out" switch at the top of the orders page (`soldOut` in state.json; public check `/api/open`, cached 30s).
+  When on, the site shows a Sold out note, no Add buttons, and won't send. An order that still slips in is saved
+  with `afterSoldOut: true` and flagged on the orders page. `"soldOut": true` in menu.json also works.
 - Orders only save on www.taristable.com (Vercel), not on the old github.io copy.
 
 ## Updating the menu (menu.json)

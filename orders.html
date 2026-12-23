@@ -105,6 +105,12 @@ details.add textarea:focus{border-color:var(--accent)}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 [hidden]{display:none!important}
 .mrow.zero{opacity:.45}
+/* Sold out switch */
+.openbox{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;border-color:var(--ok);background:var(--ok-bg)}
+.openbox b{color:var(--ok);font-size:1.05rem}
+.openbox.closed{border-color:var(--accent);background:var(--pill)}
+.openbox.closed b{color:var(--accent)}
+.openbox .btn{white-space:nowrap}
 /* Tabs */
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
 .tabs button{border:0;background:none;border-radius:999px;padding:9px 4px;font-size:.92rem;color:var(--muted)}
@@ -167,6 +173,10 @@ details.add textarea:focus{border-color:var(--accent)}
       </div>
     </details>
 
+    <div class="card openbox" id="openBox">
+      <div><b id="openTitle">Taking orders</b><div class="small muted" id="openSub">Customers can order on the website.</div></div>
+      <button type="button" class="btn" id="openBtn">Sold out</button>
+    </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tabOrders" class="on" aria-selected="true">Orders</button>
       <button type="button" role="tab" id="tabShop" aria-selected="false">Shopping list</button>
@@ -214,7 +224,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const money = (n) => { const r = Math.round(n * 100) / 100; return "$" + r.toLocaleString(undefined, Number.isInteger(r) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const SECTIONS = [["side", "Sides"], ["main", "Mains"], ["salad", "Salad"], ["dip", "Dips"], ["appetizer", "Appetizers"]];
 
-let auth = "", orders = [], recipes = {}, expenses = {}, filter = "all", pick = "", tab = "orders";
+let auth = "", orders = [], recipes = {}, expenses = {}, soldOut = false, filter = "all", pick = "", tab = "orders";
 // This week's menu (menu.json): always first in the picker, and its dishes are listed in "What to make"
 let menuData = null;
 fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; if (!$("app").hidden) render(); }).catch(() => {});
@@ -280,6 +290,7 @@ async function load() {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   recipes = data.recipes || {};
   expenses = data.expenses || {};
+  soldOut = data.soldOut === true;
   render();
   $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
@@ -287,7 +298,25 @@ async function load() {
 // ===== Render =====
 const menuKey = (o) => `${o.menu}${o.dates ? " · " + o.dates : ""}`;
 
+function renderOpen() {
+  $("openBox").classList.toggle("closed", soldOut);
+  $("openTitle").textContent = soldOut ? "SOLD OUT" : "Taking orders";
+  $("openSub").textContent = soldOut ? "The website shows Sold out. No one can send an order." : "Customers can order on the website.";
+  $("openBtn").textContent = soldOut ? "Open orders again" : "Sold out";
+  $("openBtn").classList.toggle("solid", soldOut);
+}
+$("openBtn").addEventListener("click", async () => {
+  const next = !soldOut;
+  if (next && !confirm("Switch to SOLD OUT? The website will stop taking orders (within about a minute).")) return;
+  $("openBtn").disabled = true;
+  try { const d = await api("POST", { action: "soldout", value: next }); soldOut = d.soldOut === true; renderOpen();
+    toast(soldOut ? "Sold out: no new orders" : "Taking orders again"); }
+  catch (err) { if (err.message !== "auth") toast("Didn't save. Try again."); }
+  $("openBtn").disabled = false;
+});
+
 function render() {
+  renderOpen();
   // Menus, newest first
   const menus = [];
   const current = menuData ? menuKey({ menu: menuData.title || "Shabbos", dates: menuData.dates || "" }) : "";
@@ -362,6 +391,7 @@ function render() {
       <div class="addr">${esc(o.address)}</div>
       <ul>${(o.items || []).map(it => `<li><span>${it.qty}${it.unit ? " " + esc(it.unit) : " ×"} ${esc(it.name)}</span><span class="muted">${money(it.price * it.qty)}</span></li>`).join("")}
         <li class="muted small"><span>Delivery</span><span>${money(o.delivery || 0)}</span></li></ul>
+      ${o.afterSoldOut ? `<div class="badges"><span class="badge warn">Came in after you switched to Sold out</span></div>` : ""}
       ${o.glutenFree || o.allergies ? `<div class="badges">${o.glutenFree ? `<span class="badge">Gluten free</span>` : ""}${o.allergies ? `<span class="badge warn">Allergies: ${esc(o.allergies)}</span>` : ""}</div>` : ""}
       <div class="ticks">${tick("whatsapp", "WhatsApp")}${tick("paid", "Paid")}${tick("delivered", "Delivered")}</div>
       <div class="foot"><span>Delivery: ${esc(o.deliveryDay)}</span><button class="del" data-del="${esc(o.id)}">Delete</button></div>

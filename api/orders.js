@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadOrders, loadState, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadOrders, loadState, setSoldOut, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -11,7 +11,7 @@ export async function GET(request) {
     const haveParam = new URL(request.url).searchParams.get("have") || "";
     const have = new Set(haveParam.split(",").filter(x => /^[A-Z0-9-]{4,24}$/.test(x)).slice(0, 5000));
     const [{ ids, orders }, state] = await Promise.all([loadOrders(have), loadState()]);
-    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses });
+    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses, soldOut: state.soldOut });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);
@@ -34,6 +34,11 @@ export async function POST(request) {
       console.error("add order failed", err);
       return json({ ok: false, error: "Could not save" }, 500);
     }
+  }
+  if (b.action === "soldout") {
+    // The Sold out switch: true stops new orders on the site
+    try { return json({ ok: true, soldOut: await setSoldOut(b.value === true) }); }
+    catch (err) { console.error("sold out switch failed", err); return json({ ok: false, error: "Could not save" }, 500); }
   }
   if (b.action === "expenses") {
     // What Tari spent on one menu (store + amount), for the Profit tab

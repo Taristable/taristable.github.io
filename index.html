@@ -59,6 +59,10 @@ h1{font-size:2.5rem;margin:0;font-weight:600;letter-spacing:.01em}
 .opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .opt{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:.82rem}
 .opt.on{background:var(--pill);border-color:var(--accent);color:var(--accent)}
+.soldout{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.soldout .pill{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:5px 16px;letter-spacing:.25em;font-size:.75rem;text-transform:uppercase}
+.soldout p{margin:10px 0 0;font-size:.95rem;font-style:italic;color:var(--muted)}
+body.closed .item{opacity:.6}
 .soon{font-size:.8rem;color:var(--muted);font-style:italic;white-space:nowrap}
 .add{border:1px solid var(--accent);background:var(--card);color:var(--accent);border-radius:999px;padding:8px 18px;font-size:.92rem;min-width:84px}
 .add:active{background:var(--pill)}
@@ -146,6 +150,10 @@ input:focus,textarea:focus{border-color:var(--accent)}
     <div class="eyebrow">This week's menu</div>
     <h2 id="menuTitle">Shabbos Chanukah</h2>
     <div class="dates" id="menuDates"></div>
+    <div class="soldout" id="soldNote" hidden>
+      <span class="pill">Sold out</span>
+      <p>Thank you so much! We're sold out for this Shabbos.<br>The next menu is coming soon ♡</p>
+    </div>
   </section>
 
   <main id="menu"><p class="empty">Loading menu…</p></main>
@@ -256,6 +264,24 @@ const CATS = [["appetizer", "APPETIZERS"], ["side", "SIDES"], ["main", "MAINS"],
 let data = { title: "", dates: "", deliveryDay: "", dishes: [] };
 let cart = {};   // key "i" or "i|option" -> quantity
 let pick = {};   // dish index -> chosen option
+let soldOut = false;  // Tari's "Sold out" switch on the orders page (or "soldOut": true in menu.json)
+
+// Ask whether Tari is still taking orders
+function checkOpen() {
+  return fetch("/api/open", { cache: "no-store" }).then(r => r.json())
+    .then(d => setSoldOut(d.soldOut === true || data.soldOut === true))
+    .catch(() => setSoldOut(data.soldOut === true));
+}
+function setSoldOut(v) {
+  if (v === soldOut) return soldOut;
+  soldOut = v;
+  document.body.classList.toggle("closed", v);
+  $("soldNote").hidden = !v;
+  if (v) { cart = {}; if (document.body.classList.contains("open")) closeSheet(); }
+  if (data.dishes.length) renderMenu();
+  return soldOut;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkOpen(); });
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -317,7 +343,8 @@ function renderMenu() {
             }).join("")}</div>` : ""}
             <div class="meta">${priced ? `<span class="price">${money(d.price)}${d.unit ? " / " + d.unit : ""}</span>` : ""}${priced && d.size ? " · " : ""}${d.size ? esc(d.size) : ""}</div>
           </div>
-          ${!priced ? `<span class="soon">Price coming soon</span>`
+          ${soldOut ? `<span class="soon">Sold out</span>`
+            : !priced ? `<span class="soon">Price coming soon</span>`
             : q ? stepper(k, q, d.unit)
             : `<button type="button" class="add" data-k="${k}" data-d="1">Add</button>`}
         </div>`;
@@ -362,7 +389,8 @@ function renderSheet() {
 
 let lastFocus = null;
 function openSheet() {
-  if (!itemCount()) return;
+  if (!itemCount() || soldOut) return;
+  checkOpen();  // closes the sheet right away if Tari just switched to Sold out
   lastFocus = document.activeElement;
   $("formErr").textContent = "";
   renderSheet();
@@ -447,6 +475,7 @@ function saveOrder(order) {
 
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (soldOut) { closeSheet(); return; }
   const name = $("name").value.trim(), phone = $("phone").value.trim(), notes = $("notes").value.trim();
   const missing = [!name && "name", phone.replace(/\D/g, "").length < 7 && "phone number", !notes && "address"].filter(Boolean);
   if (missing.length) {
@@ -514,7 +543,9 @@ fetch("menu.json?" + Date.now())
     data = d;
     $("menuTitle").textContent = d.title || "Shabbos";
     $("menuDates").textContent = d.dates || "";
+    if (d.soldOut === true) setSoldOut(true);
     renderMenu();
+    checkOpen();
   })
   .catch(() => { $("menu").innerHTML = '<div class="empty"><div class="big">The menu can\'t load right now</div>Please try again in a few minutes.</div>'; });
 </script>

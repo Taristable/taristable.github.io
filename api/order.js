@@ -1,5 +1,5 @@
 // Called by the order button on www.taristable.com: checks the order is complete, then saves it.
-import { saveOrder, json } from "../lib/store.js";
+import { saveOrder, loadState, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 export async function POST(request) {
@@ -12,6 +12,8 @@ export async function POST(request) {
   if (error) return json({ ok: false, error }, 400);
 
   try {
+    // If it came in after Tari switched to Sold out (page open from before), still keep it, but mark it
+    try { if ((await loadState()).soldOut) order.afterSoldOut = true; } catch {}
     const saved = await saveOrder(order);
     return json({ ok: true, id: saved });
   } catch (err) {
