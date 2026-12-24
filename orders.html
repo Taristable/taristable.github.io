@@ -111,6 +111,18 @@ details.add textarea:focus{border-color:var(--accent)}
 .openbox.closed{border-color:var(--accent);background:var(--pill)}
 .openbox.closed b{color:var(--accent)}
 .openbox .btn{white-space:nowrap}
+/* Edit an order */
+.editbtn{display:block;width:100%;margin-top:8px;padding:9px;border-radius:12px;border:1px dashed var(--line);background:none;color:var(--muted);font-size:.88rem}
+.editor{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.erow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.erow .en{font-size:.92rem}
+.eq{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.eq button{width:32px;height:32px;border-radius:50%;border:1px solid var(--accent);background:var(--card);color:var(--accent);font-size:1rem;line-height:1}
+.eq b{min-width:44px;text-align:center;font-weight:600}
+.eadd{display:flex;gap:8px;margin-top:10px}
+.eadd select{flex:1;min-width:0;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.etot{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:.92rem}
+.etot b{font-size:1.1rem}
 /* Payment reminder */
 .remind{display:block;text-align:center;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-size:.9rem;background:var(--card)}
 .remind.sent{border-color:var(--line);color:var(--muted);font-size:.82rem}
@@ -302,8 +314,9 @@ async function load() {
   for (const o of data.orders || []) known.set(o.id, o);
   const ids = new Set(data.ids || []);
   for (const id of [...known.keys()]) if (!ids.has(id)) known.delete(id);
-  const status = data.status || {};
-  orders = [...known.values()].map(o => ({ ...o, status: { ...(status[o.id] || {}) } }))
+  const status = data.status || {}, edits = data.edits || {};
+  // Tari's edits replace the dishes and totals; the original total is kept to show "was $X"
+  orders = [...known.values()].map(o => ({ ...o, ...(edits[o.id] ? { ...edits[o.id], originalTotal: o.total } : {}), status: { ...(status[o.id] || {}) } }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   recipes = data.recipes || {};
   expenses = data.expenses || {};
@@ -406,8 +419,10 @@ function render() {
       <div class="head"><div><div class="who">${esc(o.name)}</div><div class="num">#${esc(o.id)} · ${esc(when)}</div></div><div class="tot">${money(o.total || 0)}</div></div>
       <div class="contact"><a href="tel:${esc(digits)}">${esc(o.phone)}</a>${waNum ? ` · <a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>
       <div class="addr">${esc(o.address)}</div>
-      <ul>${(o.items || []).map(it => `<li><span>${it.qty}${it.unit ? " " + esc(it.unit) : " ×"} ${esc(it.name)}</span><span class="muted">${money(it.price * it.qty)}</span></li>`).join("")}
+      ${editing && editing.id === o.id ? editorHtml(o) : `<ul>${(o.items || []).map(it => `<li><span>${it.qty}${it.unit ? " " + esc(it.unit) : " ×"} ${esc(it.name)}</span><span class="muted">${money(it.price * it.qty)}</span></li>`).join("")}
         <li class="muted small"><span>Delivery</span><span>${money(o.delivery || 0)}</span></li></ul>
+        ${o.editedAt ? `<div class="badges"><span class="badge">Edited${o.originalTotal != null && o.originalTotal !== o.total ? ` · was ${money(o.originalTotal)}` : ""}</span></div>` : ""}
+        <button type="button" class="editbtn" data-edit="${esc(o.id)}">✎ Edit order</button>`}
       ${o.afterSoldOut ? `<div class="badges"><span class="badge warn">Came in after you switched to Sold out</span></div>` : ""}
       ${o.glutenFree || o.allergies ? `<div class="badges">${o.glutenFree ? `<span class="badge">Gluten free</span>` : ""}${o.allergies ? `<span class="badge warn">Allergies: ${esc(o.allergies)}</span>` : ""}</div>` : ""}
       <div class="ticks">${tick("whatsapp", "WhatsApp")}${tick("paid", "Paid")}${tick("delivered", "Delivered")}</div>
@@ -580,6 +595,70 @@ $("spentList").addEventListener("click", (e) => {
   saveSpent((expenses[pick] || []).filter(i => i !== x), "Removed");
 });
 
+
+// ===== Edit an order (customer texted a change) =====
+let editing = null;  // { id, items: [...], add: "" }
+function dishChoices() {
+  const out = [];
+  for (const d of (menuData && menuData.dishes) || []) {
+    if (!d.available || d.price == null) continue;
+    const base = d.name + (d.size ? ` (${d.size})` : "");
+    const names = Array.isArray(d.options) && d.options.length ? d.options.map(o => `${base} – ${o}`) : [base];
+    for (const name of names) out.push({ name, cat: d.cat || "", unit: d.unit || "", price: d.price });
+  }
+  return out;
+}
+function editorHtml(o) {
+  const sub = editing.items.reduce((t, it) => t + it.price * it.qty, 0);
+  const choices = dishChoices();
+  return `<div class="editor">
+    ${editing.items.map((it, i) => `<div class="erow">
+      <span class="en">${esc(it.name)}<span class="small muted"> · ${money(it.price)}${it.unit ? " / " + esc(it.unit) : ""}</span></span>
+      <span class="eq"><button type="button" data-eq="${i}" data-d="-1" aria-label="Less">−</button><b>${it.qty}${it.unit ? " " + esc(it.unit) : ""}</b><button type="button" data-eq="${i}" data-d="1" aria-label="More">＋</button></span>
+    </div>`).join("") || `<div class="small muted">No dishes. Add one below, or Cancel.</div>`}
+    ${choices.length ? `<div class="eadd"><select data-esel aria-label="Add a dish"><option value="">＋ Add a dish…</option>${choices.map((c, i) =>
+      `<option value="${i}"${String(i) === editing.add ? " selected" : ""}>${esc(c.name)} · ${money(c.price)}${c.unit ? "/" + esc(c.unit) : ""}</option>`).join("")}</select>
+      <button type="button" class="btn" data-eadd>Add</button></div>` : ""}
+    <div class="etot"><span>New total (with ${money(o.delivery || 0)} delivery)</span><b>${money(sub + (o.delivery || 0))}</b></div>
+    <div class="row"><button type="button" class="btn solid" data-esave>Save changes</button><button type="button" class="btn" data-ecancel>Cancel</button></div>
+  </div>`;
+}
+$("list").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-esel]"); if (sel && editing) editing.add = sel.value;
+});
+$("list").addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-edit],[data-eq],[data-eadd],[data-esave],[data-ecancel]");
+  if (!t) return;
+  if (t.dataset.edit) {
+    const o = orders.find(x => x.id === t.dataset.edit); if (!o) return;
+    editing = { id: o.id, items: (o.items || []).map(it => ({ ...it })), add: "" }; render(); return;
+  }
+  if (!editing) return;
+  if (t.dataset.eq != null) {
+    const it = editing.items[+t.dataset.eq]; if (!it) return;
+    it.qty += +t.dataset.d;
+    if (it.qty <= 0) editing.items.splice(+t.dataset.eq, 1);
+    render(); return;
+  }
+  if ("eadd" in t.dataset) {
+    const c = dishChoices()[+editing.add];
+    if (editing.add === "" || !c) { toast("Pick a dish first"); return; }
+    const same = editing.items.find(it => it.name === c.name && it.unit === c.unit);
+    if (same) same.qty += 1; else editing.items.push({ ...c, qty: 1 });
+    editing.add = ""; render(); return;
+  }
+  if ("ecancel" in t.dataset) { editing = null; render(); return; }
+  if ("esave" in t.dataset) {
+    if (!editing.items.length) { toast("An order needs at least one dish. To cancel it, use Delete."); return; }
+    t.disabled = true;
+    try {
+      const d = await api("POST", { action: "edit", id: editing.id, items: editing.items });
+      const o = orders.find(x => x.id === editing.id);
+      if (o) Object.assign(o, d.edit, { originalTotal: o.originalTotal != null ? o.originalTotal : o.total });
+      editing = null; render(); toast("Order updated");
+    } catch (err) { t.disabled = false; if (err.message !== "auth") toast(err.message || "Didn't save. Try again."); }
+  }
+});
 
 // ===== Actions =====
 $("menuPick").addEventListener("change", (e) => { pick = e.target.value; render(); });

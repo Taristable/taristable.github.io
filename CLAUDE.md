@@ -32,7 +32,9 @@ Things the owner already decided (don't bring them back):
 - A "Profit" tab: Tari adds each store and what she paid for a menu (keyed by "menu · dates"); it shows orders
   total, spent, profit and margin.
 - Storage layout: `orders/<CODE>.json` (one per order, never changed) and `state.json` (everything Tari edits:
-  status ticks, recipes, expenses). Keep storage calls few: the Vercel Hobby plan has a monthly limit on Blob
+  status ticks, recipes, expenses, sold out, and order edits). "✎ Edit order" on a card lets Tari change
+  quantities, remove dishes or add dishes from the current menu; the change is saved in `state.json` `edits`
+  (the original order file stays as the customer sent it, and the card shows "Edited · was $X"). Keep storage calls few: the Vercel Hobby plan has a monthly limit on Blob
   operations, and if it runs out new orders stop saving. The page only asks for orders it doesn't have yet and
   refreshes every 5 minutes, not every minute.
 - "Sold out" switch at the top of the orders page (`soldOut` in state.json; public check `/api/open`, cached 30s).

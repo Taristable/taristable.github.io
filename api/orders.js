@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadOrders, loadState, setSoldOut, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadOrders, loadState, setSoldOut, editOrder, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -11,7 +11,7 @@ export async function GET(request) {
     const haveParam = new URL(request.url).searchParams.get("have") || "";
     const have = new Set(haveParam.split(",").filter(x => /^[A-Z0-9-]{4,24}$/.test(x)).slice(0, 5000));
     const [{ ids, orders }, state] = await Promise.all([loadOrders(have), loadState()]);
-    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses, soldOut: state.soldOut });
+    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses, soldOut: state.soldOut, edits: state.edits });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);
@@ -66,6 +66,20 @@ export async function POST(request) {
   try {
     if (b.action === "status" && ["whatsapp", "paid", "delivered"].includes(b.field)) {
       return json({ ok: true, status: await setStatus(id, b.field, b.value) });
+    }
+    if (b.action === "edit") {
+      // Tari changed what's in the order (customer texted a change)
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 60).map(it => ({
+        name: typeof (it && it.name) === "string" ? it.name.trim().slice(0, 120) : "",
+        cat: typeof (it && it.cat) === "string" ? it.cat.trim().slice(0, 20) : "",
+        qty: Math.round(Number(it && it.qty)),
+        unit: typeof (it && it.unit) === "string" ? it.unit.trim().slice(0, 10) : "",
+        price: Number(it && it.price)
+      })).filter(it => it.name && it.qty > 0 && it.qty <= 200 && it.price >= 0 && it.price <= 10000);
+      if (!items.length) return json({ ok: false, error: "An order needs at least one dish. To cancel it, use Delete." }, 400);
+      const saved = await editOrder(id, items);
+      if (!saved) return json({ ok: false, error: "Order not found" }, 404);
+      return json({ ok: true, edit: saved });
     }
     if (b.action === "delete") {
       await deleteOrder(id);
