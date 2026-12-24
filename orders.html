@@ -127,24 +127,9 @@ details.add textarea:focus{border-color:var(--accent)}
 .remind{display:block;text-align:center;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-size:.9rem;background:var(--card)}
 .remind.sent{border-color:var(--line);color:var(--muted);font-size:.82rem}
 /* Tabs */
-.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
 .tabs button{border:0;background:none;border-radius:999px;padding:9px 4px;font-size:.92rem;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:var(--accent-ink)}
-/* Shopping list */
-.shop .srow{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;color:var(--ink);font-size:1rem}
-.shop .srow:last-of-type{border-bottom:0}
-.shop .srow .box{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--muted);flex:none;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:.8rem}
-.shop .srow.got{color:var(--muted)}
-.shop .srow.got .nm{text-decoration:line-through}
-.shop .srow.got .box{background:var(--ok);border-color:var(--ok)}
-.shop .srow .amt{margin-left:auto;font-weight:600;white-space:nowrap}
-.shop .srow input{position:absolute;opacity:0;pointer-events:none}
-.recipe .rh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.recipe .rh b{font-weight:600;font-size:1.05rem}
-.recipe .need{font-weight:600;white-space:nowrap}
-.recipe .who{font-size:.82rem;color:var(--muted);margin-top:2px}
-.recipe textarea{width:100%;min-height:96px;margin-top:6px;padding:10px 12px;font:inherit;font-size:15px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none;resize:vertical}
-.recipe textarea:focus{border-color:var(--accent)}
 /* Profit */
 .spent-form{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
 .spent-form input{width:100%;padding:11px 12px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);outline:none}
@@ -194,7 +179,6 @@ details.add textarea:focus{border-color:var(--accent)}
     </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tabOrders" class="on" aria-selected="true">Orders</button>
-      <button type="button" role="tab" id="tabShop" aria-selected="false">Shopping list</button>
       <button type="button" role="tab" id="tabProfit" aria-selected="false">Profit</button>
     </div>
     <div id="ordersTab">
@@ -204,15 +188,6 @@ details.add textarea:focus{border-color:var(--accent)}
       <div class="section"><span>Orders</span></div>
       <div class="chips" id="chips"></div>
       <div id="list"></div>
-    </div>
-    <div id="shopTab" hidden>
-      <div class="section"><span>What to buy</span></div>
-      <div class="card shop" id="shop"></div>
-      <div class="row" style="justify-content:center;margin:-2px 0 6px"><button class="btn" id="clearGot" type="button">Untick everything</button></div>
-      <div class="section"><span>Recipes</span></div>
-      <p class="small muted" style="text-align:center;margin:-4px 0 12px">Write what goes into <b>one</b> of each dish, one ingredient per line, like
-        “2 lb onions”, “3 tbsp honey” or “1 can tomato paste”. It saves by itself.</p>
-      <div id="recipes"></div>
     </div>
     <div id="profitTab" hidden>
       <div class="stats" id="profitStats"></div>
@@ -253,7 +228,7 @@ function reminderText(o) {
 }
 const SECTIONS = [["side", "Sides"], ["main", "Mains"], ["salad", "Salad"], ["dip", "Dips"], ["appetizer", "Appetizers"]];
 
-let auth = "", orders = [], recipes = {}, expenses = {}, soldOut = false, filter = "all", pick = "", tab = "orders";
+let auth = "", orders = [], expenses = {}, soldOut = false, filter = "all", pick = "", tab = "orders";
 // This week's menu (menu.json): always first in the picker, and its dishes are listed in "What to make"
 let menuData = null;
 fetch("/menu.json?" + Date.now()).then(r => r.json()).then(d => { menuData = d; if (!$("app").hidden) render(); }).catch(() => {});
@@ -318,7 +293,6 @@ async function load() {
   // Tari's edits replace the dishes and totals; the original total is kept to show "was $X"
   orders = [...known.values()].map(o => ({ ...o, ...(edits[o.id] ? { ...edits[o.id], originalTotal: o.total } : {}), status: { ...(status[o.id] || {}) } }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  recipes = data.recipes || {};
   expenses = data.expenses || {};
   soldOut = data.soldOut === true;
   render();
@@ -394,7 +368,6 @@ function render() {
       `<div>#${esc(o.id)} ${esc(o.name)}: ${[o.glutenFree ? "Gluten free" : "", o.allergies ? "Allergies: " + esc(o.allergies) : ""].filter(Boolean).join(" · ")}</div>`).join("") + `</div>`;
   }
   $("make").innerHTML = make || `<div class="muted">Nothing to make yet.</div>`;
-  renderShop(mine, [...totals.values()]);
   renderProfit(mine);
   const names = new Set(["Walmart", "Trader Joe's", "Costco", "Jewel-Osco", "Aldi"]);
   for (const list of Object.values(expenses)) for (const x of list) names.add(x.store);
@@ -433,110 +406,14 @@ function render() {
   }).join("") : `<div class="empty">${mine.length ? "No orders here." : "No orders yet. They'll show up here as soon as customers send them."}</div>`;
 }
 
-// ===== Shopping list =====
-// Each recipe line: "2 lb onions", "1/2 cup honey", "3 onions", "salt" (no amount = just add it to the list)
-const UNITS = { lb: "lb", lbs: "lb", pound: "lb", pounds: "lb", oz: "oz", ounce: "oz", ounces: "oz", cup: "cup", cups: "cup",
-  tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", g: "g", gram: "g", grams: "g",
-  kg: "kg", can: "can", cans: "can", jar: "jar", jars: "jar", pkg: "pkg", package: "pkg", packages: "pkg", pack: "pkg", packs: "pkg",
-  bag: "bag", bags: "bag", bunch: "bunch", bunches: "bunch", head: "head", heads: "head", clove: "clove", cloves: "clove",
-  box: "box", boxes: "box", bottle: "bottle", bottles: "bottle", container: "container", containers: "container",
-  stick: "stick", sticks: "stick", quart: "quart", quarts: "quart", qt: "quart", pint: "pint", pints: "pint", ml: "ml", liter: "liter", liters: "liter" };
-const FRAC = { "½": .5, "¼": .25, "¾": .75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": .125 };
-function num(t) {
-  let n = 0;
-  for (const part of t.trim().split(/\s+/)) {
-    if (FRAC[part] != null) n += FRAC[part];
-    else if (/^\d+\/\d+$/.test(part)) { const [a, b] = part.split("/"); n += a / b; }
-    else if (/^\d+[½¼¾⅓⅔⅛]$/.test(part)) n += Number(part.slice(0, -1)) + FRAC[part.slice(-1)];
-    else n += Number(part);
-  }
-  return n;
-}
-function parseLine(line) {
-  line = line.replace(/^[-•*·\s]+/, "").trim();
-  if (!line) return null;
-  const m = line.match(/^((?:\d+\/\d+|\d+(?:\.\d+)?[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])(?:\s+(?:\d+\/\d+|[½¼¾⅓⅔⅛]))?)\s*(.+)$/);
-  if (!m) return { qty: null, unit: "", name: line };
-  let rest = m[2], unit = "";
-  const u = rest.match(/^([A-Za-z]+)\.?\s+(.+)$/);
-  if (u && UNITS[u[1].toLowerCase()]) { unit = UNITS[u[1].toLowerCase()]; rest = u[2]; }
-  return { qty: num(m[1]), unit, name: rest.replace(/^of\s+/i, "") };
-}
-const nice = (n) => String(Math.round(n * 100) / 100);
-const gotKey = () => "tt_got|" + pick;
-function getGot() { try { return JSON.parse(localStorage.getItem(gotKey()) || "{}"); } catch { return {}; } }
-function setGot(g) { try { localStorage.setItem(gotKey(), JSON.stringify(g)); } catch {} }
-
-function renderShop(mine, rows) {
-  // Who ordered how much of each dish
-  const who = {};
-  for (const o of mine) for (const it of o.items || []) {
-    (who[it.name] = who[it.name] || []).push(`${String(o.name).split(/\s+/)[0]} ${it.qty}${it.unit ? " " + it.unit : ""}`);
-  }
-  // Add up every ingredient: (amount for one) × (how many ordered)
-  const need = new Map(), missing = [];
-  for (const t of rows) {
-    if (!t.qty) continue;
-    const text = recipes[t.name];
-    if (!text || !text.trim()) { missing.push(t.name); continue; }
-    for (const line of text.split("\n")) {
-      const ing = parseLine(line);
-      if (!ing) continue;
-      // "onion" and "onions" count as the same thing
-      const k = ing.name.toLowerCase().replace(/\s+/g, " ").replace(/(es|s)$/, "") + "|" + ing.unit;
-      const cur = need.get(k) || { name: ing.name, unit: ing.unit, qty: 0, some: false, from: new Set() };
-      if (ing.name.length > cur.name.length) cur.name = ing.name;
-      if (ing.qty == null) cur.some = true; else cur.qty += ing.qty * t.qty;
-      cur.from.add(t.name.replace(/ \(.*?\)/, ""));
-      need.set(k, cur);
-    }
-  }
-  const got = getGot();
-  const list = [...need.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
-  $("shop").innerHTML = (list.length ? list.map(([k, n]) =>
-    `<label class="srow${got[k] ? " got" : ""}"><input type="checkbox" data-got="${esc(k)}"${got[k] ? " checked" : ""}><span class="box">${got[k] ? "✓" : ""}</span>
-      <span><span class="nm">${esc(n.name)}</span><div class="small muted">${esc([...n.from].join(", "))}</div></span>
-      <span class="amt">${n.qty ? nice(n.qty) + (n.unit ? " " + esc(n.unit) : "") : ""}${n.some ? (n.qty ? " + some" : "some") : ""}</span></label>`).join("")
-    : `<div class="muted">${rows.some(t => t.qty) ? "Write your recipes below and the shopping list fills in here." : "No orders yet for this menu."}</div>`)
-    + (list.length && missing.length ? `<div class="small muted" style="margin-top:8px">No recipe yet for: ${esc(missing.join(", "))}</div>` : "");
-
-  // Recipe boxes, one per dish. Don't rebuild them while Tari is typing in one.
-  if (document.activeElement && document.activeElement.matches("#recipes textarea")) return;
-  $("recipes").innerHTML = rows.map(t => `<div class="card recipe">
-      <div class="rh"><b>${esc(t.name)}</b><span class="need">${t.qty ? `${t.qty}${t.unit ? " " + esc(t.unit) : " ordered"}` : `<span class="muted">0 ordered</span>`}</span></div>
-      ${who[t.name] ? `<div class="who">${esc(who[t.name].join(" · "))}</div>` : ""}
-      <label class="small muted" style="margin:8px 0 0">Ingredients for 1${t.unit ? " " + esc(t.unit) : ""}</label>
-      <textarea data-recipe="${esc(t.name)}" data-saved="${esc((recipes[t.name] || "").trim())}" placeholder="2 lb onions&#10;3 tbsp honey&#10;salt">${esc(recipes[t.name] || "")}</textarea>
-    </div>`).join("") || `<div class="empty">No dishes on this menu.</div>`;
-}
-
-$("shop").addEventListener("change", (e) => {
-  const cb = e.target.closest("input[data-got]"); if (!cb) return;
-  const g = getGot(); if (cb.checked) g[cb.dataset.got] = 1; else delete g[cb.dataset.got];
-  setGot(g); render();
-});
-$("clearGot").addEventListener("click", () => { setGot({}); render(); });
-$("recipes").addEventListener("input", (e) => {
-  const ta = e.target.closest("textarea[data-recipe]"); if (!ta) return;
-  recipes[ta.dataset.recipe] = ta.value; render();
-});
-$("recipes").addEventListener("focusout", async (e) => {
-  const ta = e.target.closest("textarea[data-recipe]"); if (!ta) return;
-  const name = ta.dataset.recipe, text = ta.value.trim();
-  if (ta.dataset.saved === text) return;
-  try { await api("POST", { action: "recipe", name, text }); ta.dataset.saved = text; toast("Recipe saved"); }
-  catch (err) { if (err.message !== "auth") toast("Didn't save. Try again."); }
-  setTimeout(render, 0);
-});
 function showTab(t) {
   tab = t;
-  for (const [id, k] of [["tabOrders", "orders"], ["tabShop", "shop"], ["tabProfit", "profit"]]) {
+  for (const [id, k] of [["tabOrders", "orders"], ["tabProfit", "profit"]]) {
     $(id).classList.toggle("on", t === k); $(id).setAttribute("aria-selected", String(t === k));
   }
-  $("ordersTab").hidden = t !== "orders"; $("shopTab").hidden = t !== "shop"; $("profitTab").hidden = t !== "profit";
+  $("ordersTab").hidden = t !== "orders"; $("profitTab").hidden = t !== "profit";
 }
 $("tabOrders").addEventListener("click", () => showTab("orders"));
-$("tabShop").addEventListener("click", () => showTab("shop"));
 $("tabProfit").addEventListener("click", () => showTab("profit"));
 
 // ===== Profit =====

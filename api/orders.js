@@ -1,5 +1,5 @@
 // Tari's private orders list (used by www.taristable.com/orders). Needs the username and password.
-import { loadOrders, loadState, setSoldOut, editOrder, saveRecipe, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
+import { loadOrders, loadState, setSoldOut, editOrder, saveExpenses, saveOrder, setStatus, deleteOrder, isTari, json } from "../lib/store.js";
 import { cleanOrder } from "../lib/clean.js";
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -11,7 +11,7 @@ export async function GET(request) {
     const haveParam = new URL(request.url).searchParams.get("have") || "";
     const have = new Set(haveParam.split(",").filter(x => /^[A-Z0-9-]{4,24}$/.test(x)).slice(0, 5000));
     const [{ ids, orders }, state] = await Promise.all([loadOrders(have), loadState()]);
-    return json({ ok: true, ids, orders, status: state.status, recipes: state.recipes, expenses: state.expenses, soldOut: state.soldOut, edits: state.edits });
+    return json({ ok: true, ids, orders, status: state.status, expenses: state.expenses, soldOut: state.soldOut, edits: state.edits });
   } catch (err) {
     console.error("load orders failed", err);
     return json({ ok: false, error: "Could not load orders" }, 500);
@@ -52,14 +52,6 @@ export async function POST(request) {
     })).filter(x => x.id && x.store && x.amount > 0 && x.amount < 100000);
     try { return json({ ok: true, expenses: await saveExpenses(menu, items) }); }
     catch (err) { console.error("save expenses failed", err); return json({ ok: false, error: "Could not save" }, 500); }
-  }
-  if (b.action === "recipe") {
-    // Ingredients for one dish (one per line), used for the shopping list
-    const name = typeof b.name === "string" ? b.name.trim().slice(0, 160) : "";
-    const text = typeof b.text === "string" ? b.text.trim().slice(0, 4000) : "";
-    if (!name) return json({ ok: false, error: "Which dish?" }, 400);
-    try { return json({ ok: true, recipes: await saveRecipe(name, text) }); }
-    catch (err) { console.error("save recipe failed", err); return json({ ok: false, error: "Could not save" }, 500); }
   }
   const id = String(b.id || "");
   if (!/^[A-Z0-9-]{4,24}$/.test(id)) return json({ ok: false, error: "Bad order number" }, 400);

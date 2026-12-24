@@ -18,6 +18,7 @@ compare with that tag, or roll back the live site in Vercel (Deployments → an 
 Things the owner already decided (don't bring them back):
 - Shabbos menu only for now (weekday option removed; it's in git history if they want it back).
 - No delivery info on the top banner. The delivery day and the $10 fee show only at checkout.
+- No "Shopping list" tab on the orders page (removed; the owner found it useless).
 - No allergy notice on the page. The checkout keeps its "Any allergies?" switch and a gluten-free switch.
 - Orders go to WhatsApp 17738441461 (`TARI_PHONE` in index.html). Delivery is $10 (`DELIVERY_FEE`).
 - Customers pay by Zelle to tariporush@gmail.com (`ZELLE` in index.html): shown at checkout, in the WhatsApp
@@ -31,12 +32,10 @@ Things the owner already decided (don't bring them back):
 - Tari sees everything at https://www.taristable.com/orders (`orders.html` + `api/orders.js`): what to make,
   every order, and Paid / Delivered / WhatsApp checkboxes. The login is in Vercel env vars
   `ORDERS_USER` / `ORDERS_PASS`. Never put the password in this repo (it's public).
-- The orders page has a "Shopping list" tab: Tari writes each dish's ingredients for one tray / one lb
-  (keyed by dish name), and it multiplies them by what was ordered.
 - A "Profit" tab: Tari adds each store and what she paid for a menu (keyed by "menu · dates"); it shows orders
   total, spent, profit and margin.
 - Storage layout: `orders/<CODE>.json` (one per order, never changed) and `state.json` (everything Tari edits:
-  status ticks, recipes, expenses, sold out, and order edits). "✎ Edit order" on a card lets Tari change
+  status ticks, expenses, sold out, and order edits). "✎ Edit order" on a card lets Tari change
   quantities, remove dishes or add dishes from the current menu; the change is saved in `state.json` `edits`
   (the original order file stays as the customer sent it, and the card shows "Edited · was $X"). Keep storage calls few: the Vercel Hobby plan has a monthly limit on Blob
   operations, and if it runs out new orders stop saving. The page only asks for orders it doesn't have yet and
