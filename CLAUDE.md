@@ -12,7 +12,7 @@ orders page. A menu update means editing `menu.json` only: never touch `index.ht
 `api/`, `lib/` or `vercel.json` for a menu change. Change those only when the owner asks for a change
 to how the site or the orders page looks or works, and then change only that one thing. Keep everything else as it is.
 
-Known-good version: git tag `good-2026-12-24` (everything working, checked live). If something breaks,
+Known-good version: commit `6c1108d` (Dec 24, 2026: everything working, checked live). If something breaks,
 compare with that tag, or roll back the live site in Vercel (Deployments → an older one → Instant Rollback).
 
 Things the owner already decided (don't bring them back):
