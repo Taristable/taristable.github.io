@@ -14,6 +14,8 @@ dishes in `menu.json` with it. Do not change `index.html` or the design.
 3. Rewrite `menu.json`:
    - `title` (e.g. "Shabbos Parshas Vayeshev" or "Shabbos"), `dates` (e.g. "Friday, Dec 18 – Shabbos, Dec 19"),
      `deliveryDay` (the Friday, e.g. "Friday, Dec 18"). If they give no title, use "Shabbos".
+   - Keep `"style": "curated"` and the `note` line from the current menu.json (the "Chef's selection" look,
+     with dips in their own "Dips of the week" section) unless the owner asks for the old sections layout.
    - One dish per line, grouped by section in this order: sides, mains, salad, dips (blank line between groups).
    - Fields: `name`, `cat` (`side`/`main`/`salad`/`dip`/`appetizer`), `price`, `available: true`;
      `size` for things like "9x13" or "12 pieces"; `unit: "lb"` for per-pound prices;
@@ -25,3 +27,5 @@ dishes in `menu.json` with it. Do not change `index.html` or the design.
 5. Commit ("New menu: <title> <dates>"), push to `main`, push the working branch too.
 6. Reply in a few short lines: the title and dates, the dishes by section with prices, anything you
    guessed or anything still missing (like a price), and the live link https://www.taristable.com.
+   If the "Sold out" switch may still be on from last week, remind them to tap "Open orders again"
+   at https://www.taristable.com/orders.
