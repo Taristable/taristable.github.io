@@ -7,9 +7,13 @@ Live site: https://www.taristable.com (taristable.com redirects there). The old 
 still works through GitHub Pages, but give customers www.taristable.com.
 
 ## The design is finished: don't redesign
-The owner has already approved the look, layout, colors and checkout. A menu update means
-editing `menu.json` only. Don't touch `index.html` unless the owner asks for a change to how
-the site looks or works, and then change only that one thing. Keep everything else as it is.
+The owner has already approved the look, layout, colors and checkout, and every feature of the
+orders page. A menu update means editing `menu.json` only: never touch `index.html`, `orders.html`,
+`api/`, `lib/` or `vercel.json` for a menu change. Change those only when the owner asks for a change
+to how the site or the orders page looks or works, and then change only that one thing. Keep everything else as it is.
+
+Known-good version: git tag `good-2026-12-24` (everything working, checked live). If something breaks,
+compare with that tag, or roll back the live site in Vercel (Deployments → an older one → Instant Rollback).
 
 Things the owner already decided (don't bring them back):
 - Shabbos menu only for now (weekday option removed; it's in git history if they want it back).
