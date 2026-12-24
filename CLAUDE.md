@@ -38,6 +38,8 @@ Things the owner already decided (don't bring them back):
 - "Sold out" switch at the top of the orders page (`soldOut` in state.json; public check `/api/open`, cached 30s).
   When on, the site shows a Sold out note, no Add buttons, and won't send. An order that still slips in is saved
   with `afterSoldOut: true` and flagged on the orders page. `"soldOut": true` in menu.json also works.
+- Unpaid orders have a "Send payment reminder" button: opens WhatsApp to the customer with their total and the
+  Zelle email (`ZELLE` in orders.html, same as index.html). "Sent" is remembered only on that device.
 - Orders only save on www.taristable.com (Vercel), not on the old github.io copy.
 
 ## Updating the menu (menu.json)

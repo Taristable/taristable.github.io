@@ -111,6 +111,9 @@ details.add textarea:focus{border-color:var(--accent)}
 .openbox.closed{border-color:var(--accent);background:var(--pill)}
 .openbox.closed b{color:var(--accent)}
 .openbox .btn{white-space:nowrap}
+/* Payment reminder */
+.remind{display:block;text-align:center;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-size:.9rem;background:var(--card)}
+.remind.sent{border-color:var(--line);color:var(--muted);font-size:.82rem}
 /* Tabs */
 .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
 .tabs button{border:0;background:none;border-radius:999px;padding:9px 4px;font-size:.92rem;color:var(--muted)}
@@ -222,6 +225,20 @@ details.add textarea:focus{border-color:var(--accent)}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = (n) => { const r = Math.round(n * 100) / 100; return "$" + r.toLocaleString(undefined, Number.isInteger(r) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+const ZELLE = "tariporush@gmail.com";  // same as on the website
+// Payment reminders sent from this phone/computer (just to show "Sent"; not stored online)
+function reminded(id, set) {
+  try {
+    const all = JSON.parse(localStorage.getItem("tt_reminded") || "{}");
+    if (set) { all[id] = Date.now(); localStorage.setItem("tt_reminded", JSON.stringify(all)); }
+    return all[id];
+  } catch { return null; }
+}
+function reminderText(o) {
+  const first = String(o.name || "").trim().split(/\s+/)[0] || "there";
+  return `Hi ${first}! Thank you so much for your order from Tari's Table ♡\n\n`
+    + `Your total is ${money(o.total || 0)}. Please Zelle it to ${ZELLE} when you get a chance.\n\nThank you!`;
+}
 const SECTIONS = [["side", "Sides"], ["main", "Mains"], ["salad", "Salad"], ["dip", "Dips"], ["appetizer", "Appetizers"]];
 
 let auth = "", orders = [], recipes = {}, expenses = {}, soldOut = false, filter = "all", pick = "", tab = "orders";
@@ -394,6 +411,8 @@ function render() {
       ${o.afterSoldOut ? `<div class="badges"><span class="badge warn">Came in after you switched to Sold out</span></div>` : ""}
       ${o.glutenFree || o.allergies ? `<div class="badges">${o.glutenFree ? `<span class="badge">Gluten free</span>` : ""}${o.allergies ? `<span class="badge warn">Allergies: ${esc(o.allergies)}</span>` : ""}</div>` : ""}
       <div class="ticks">${tick("whatsapp", "WhatsApp")}${tick("paid", "Paid")}${tick("delivered", "Delivered")}</div>
+      ${!s.paid && waNum ? (() => { const r = reminded(o.id); return `<a class="remind${r ? " sent" : ""}" data-remind="${esc(o.id)}" target="_blank" rel="noopener"
+        href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent(reminderText(o))}">${r ? `✓ Reminder sent ${esc(new Date(r).toLocaleDateString([], { weekday: "short" }))} · Send again` : `💬 Send payment reminder · ${money(o.total || 0)}`}</a>`; })() : ""}
       <div class="foot"><span>Delivery: ${esc(o.deliveryDay)}</span><button class="del" data-del="${esc(o.id)}">Delete</button></div>
     </div>`;
   }).join("") : `<div class="empty">${mine.length ? "No orders here." : "No orders yet. They'll show up here as soon as customers send them."}</div>`;
@@ -575,6 +594,10 @@ $("list").addEventListener("change", async (e) => {
   render();
   try { await api("POST", { action: "status", id: o.id, field, value: o.status[field] }); }
   catch (err) { o.status[field] = before; render(); if (err.message !== "auth") toast("Didn't save. Try again."); }
+});
+$("list").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-remind]");
+  if (a) { reminded(a.dataset.remind, true); setTimeout(render, 300); }
 });
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-del]");
